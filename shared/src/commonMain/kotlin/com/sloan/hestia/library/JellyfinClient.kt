@@ -1,0 +1,257 @@
+package com.sloan.hestia.library
+
+import com.sloan.hestia.Env
+import com.sloan.hestia.buildUrl
+import com.sloan.hestia.json
+import com.sloan.hestia.send
+import io.ktor.client.HttpClient
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.header
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.URLBuilder
+import io.ktor.http.appendPathSegments
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.microseconds
+import kotlinx.io.IOException
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+
+private const val TICKS_PER_MICROSECOND = 10L
+private const val CAPTIONS_OFF = -1
+private const val UP_NEXT_LIMIT = "10"
+
+private fun episodeLabel(season: Int?, number: Int?, name: String) = "S$season E$number, $name"
+
+private fun ticks(count: Long?) = ((count ?: 0) / TICKS_PER_MICROSECOND).microseconds
+
+private val Duration.ticks get() = inWholeMicroseconds * TICKS_PER_MICROSECOND
+
+/** Talks to a Jellyfin 12 server as the user who owns [token]. */
+class JellyfinClient(private val http: HttpClient, private val server: String, private val token: String) : ProjectorPlayer {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /** Returns everything on [shelf], newest arrivals first. */
+    suspend fun titles(shelf: Shelf): List<Title> {
+        val library = items { appendPathSegments("UserViews") }.find { it.name == shelf.name }
+            ?: throw IOException("Jellyfin has no library called ${shelf.name}")
+        return items {
+            appendPathSegments("Items")
+            parameters.append("parentId", library.id)
+            parameters.append("includeItemTypes", "Movie,Series")
+            parameters.append("recursive", "true")
+            parameters.append("sortBy", "DateCreated")
+            parameters.append("sortOrder", "Descending")
+            parameters.append("fields", "Overview,RemoteTrailers,Genres")
+        }.map(ItemDto::toTitle)
+    }
+
+    /** Returns every episode of a series in viewing order. */
+    suspend fun episodes(seriesId: String): List<Episode> = items {
+        appendPathSegments("Shows", seriesId, "Episodes")
+        parameters.append("fields", "Overview")
+    }.map(ItemDto::toEpisode)
+
+    /** Returns what this user is in the middle of, then the next episode of every other series they follow. */
+    suspend fun upNext(): List<UpNext> {
+        val halfWatched = items {
+            appendPathSegments("UserItems", "Resume")
+            parameters.append("mediaTypes", "Video")
+            parameters.append("limit", UP_NEXT_LIMIT)
+        }
+        val nextEpisodes = items {
+            appendPathSegments("Shows", "NextUp")
+            parameters.append("limit", UP_NEXT_LIMIT)
+        }
+        return (halfWatched + nextEpisodes).map(ItemDto::toUpNext).distinctBy(UpNext::artId)
+    }
+
+    /** Approves another device's Quick Connect [code], which signs it in as this user. */
+    suspend fun approve(code: String) = post {
+        appendPathSegments("QuickConnect", "Authorize")
+        parameters.append("code", code)
+    }
+
+    override suspend fun projector(): Player? =
+        json.decodeFromString<List<SessionDto>>(get { appendPathSegments("Sessions") })
+            .firstOrNull { it.deviceName == Env.JELLYFIN_PROJECTOR && it.supportsRemoteControl }
+            ?.toPlayer()
+
+    override suspend fun play(player: Player, itemId: String, from: Duration) = post {
+        appendPathSegments("Sessions", player.sessionId, "Playing")
+        parameters.append("playCommand", "PlayNow")
+        parameters.append("itemIds", itemId)
+        if (from.isPositive()) {
+            parameters.append("startPositionTicks", from.ticks.toString())
+        }
+    }
+
+    suspend fun togglePause(player: Player) =
+        post { appendPathSegments("Sessions", player.sessionId, "Playing", "PlayPause") }
+
+    suspend fun stop(player: Player) = post { appendPathSegments("Sessions", player.sessionId, "Playing", "Stop") }
+
+    suspend fun seek(player: Player, position: Duration) = post {
+        appendPathSegments("Sessions", player.sessionId, "Playing", "Seek")
+        parameters.append("seekPositionTicks", position.ticks.toString())
+    }
+
+    /** Switches to the captions with [index], or turns them off when it is null. */
+    suspend fun showCaptions(player: Player, index: Int?) {
+        val command = buildJsonObject {
+            put("Name", "SetSubtitleStreamIndex")
+            putJsonObject("Arguments") { put("Index", (index ?: CAPTIONS_OFF).toString()) }
+        }
+        post(command) { appendPathSegments("Sessions", player.sessionId, "Command") }
+    }
+
+    fun posterUrl(itemId: String) = imageUrl(itemId, "Primary", maxWidth = 360)
+
+    fun backdropUrl(itemId: String) = imageUrl(itemId, "Backdrop", maxWidth = 1280)
+
+    private fun imageUrl(itemId: String, kind: String, maxWidth: Int) = buildUrl(server) {
+        appendPathSegments("Items", itemId, "Images", kind)
+        parameters.append("maxWidth", maxWidth.toString())
+    }
+
+    private suspend fun items(address: URLBuilder.() -> Unit) = json.decodeFromString<ItemsDto>(get(address)).items
+
+    private suspend fun get(address: URLBuilder.() -> Unit): String = http.send(server) {
+        url.address()
+        signIn()
+    }.bodyAsText()
+
+    private suspend fun post(body: JsonObject? = null, address: URLBuilder.() -> Unit) {
+        http.send(server) {
+            method = HttpMethod.Post
+            url.address()
+            signIn()
+            body?.let(::json)
+        }
+    }
+
+    private fun HttpRequestBuilder.signIn() =
+        header(HttpHeaders.Authorization, "MediaBrowser Token=\"$token\"")
+}
+
+@Serializable
+private class ItemsDto(@SerialName("Items") val items: List<ItemDto>)
+
+@Serializable
+private class ItemDto(
+    @SerialName("Id") val id: String,
+    @SerialName("Name") val name: String,
+    @SerialName("Type") val type: String? = null,
+    @SerialName("ProductionYear") val year: Int? = null,
+    @SerialName("RunTimeTicks") val runTimeTicks: Long? = null,
+    @SerialName("Overview") val overview: String? = null,
+    @SerialName("Genres") val genres: List<String> = emptyList(),
+    @SerialName("RemoteTrailers") val trailers: List<TrailerDto> = emptyList(),
+    @SerialName("ParentIndexNumber") val season: Int? = null,
+    @SerialName("IndexNumber") val number: Int? = null,
+    @SerialName("SeriesName") val seriesName: String? = null,
+    @SerialName("SeriesId") val seriesId: String? = null,
+    @SerialName("UserData") val userData: UserDataDto = UserDataDto(),
+) {
+    fun toTitle() = Title(
+        id = id,
+        name = name,
+        isSeries = type == "Series",
+        year = year,
+        length = ticks(runTimeTicks),
+        overview = overview.orEmpty(),
+        watched = userData.played,
+        resumeAt = ticks(userData.positionTicks),
+        trailer = trailers.firstNotNullOfOrNull { it.url },
+        genres = genres,
+    )
+
+    fun toUpNext() = UpNext(
+        itemId = id,
+        artId = seriesId ?: id,
+        name = seriesName ?: name,
+        detail = seriesName?.let { episodeLabel(season, number, name) },
+        resumeAt = ticks(userData.positionTicks),
+        progress = if (runTimeTicks == null) 0f else userData.positionTicks.toFloat() / runTimeTicks,
+    )
+
+    fun toEpisode() = Episode(
+        id = id,
+        season = season ?: 0,
+        number = number ?: 0,
+        name = name,
+        length = ticks(runTimeTicks),
+        overview = overview.orEmpty(),
+        watched = userData.played,
+        resumeAt = ticks(userData.positionTicks),
+    )
+}
+
+@Serializable
+private class TrailerDto(@SerialName("Url") val url: String? = null)
+
+@Serializable
+private class UserDataDto(
+    @SerialName("Played") val played: Boolean = false,
+    @SerialName("PlaybackPositionTicks") val positionTicks: Long = 0,
+)
+
+@Serializable
+private class SessionDto(
+    @SerialName("Id") val id: String,
+    @SerialName("DeviceName") val deviceName: String? = null,
+    @SerialName("SupportsRemoteControl") val supportsRemoteControl: Boolean = false,
+    @SerialName("NowPlayingItem") val nowPlaying: NowPlayingDto? = null,
+    @SerialName("PlayState") val playState: PlayStateDto? = null,
+) {
+    fun toPlayer() = Player(id, nowPlaying?.toNowPlaying(playState ?: PlayStateDto()))
+}
+
+@Serializable
+private class NowPlayingDto(
+    @SerialName("Id") val id: String,
+    @SerialName("Name") val name: String,
+    @SerialName("SeriesName") val seriesName: String? = null,
+    @SerialName("SeriesId") val seriesId: String? = null,
+    @SerialName("ParentIndexNumber") val season: Int? = null,
+    @SerialName("IndexNumber") val number: Int? = null,
+    @SerialName("RunTimeTicks") val runTimeTicks: Long? = null,
+    @SerialName("MediaStreams") val streams: List<StreamDto> = emptyList(),
+) {
+    fun toNowPlaying(state: PlayStateDto) = NowPlaying(
+        itemId = id,
+        artId = seriesId ?: id,
+        title = seriesName ?: name,
+        detail = seriesName?.let { episodeLabel(season, number, name) },
+        paused = state.isPaused,
+        position = ticks(state.positionTicks),
+        length = ticks(runTimeTicks),
+        captions = streams.filter { it.type == "Subtitle" }.sortedByDescending { it.language == "eng" }
+            .map(StreamDto::toCaptions),
+        activeCaptions = state.captionsIndex?.takeIf { it != CAPTIONS_OFF },
+    )
+}
+
+@Serializable
+private class StreamDto(
+    @SerialName("Type") val type: String,
+    @SerialName("Index") val index: Int,
+    @SerialName("DisplayTitle") val title: String? = null,
+    @SerialName("Codec") val codec: String? = null,
+    @SerialName("Language") val language: String? = null,
+) {
+    fun toCaptions() = Captions(index, title?.removeSuffix(" - ${codec?.uppercase()}") ?: "Captions")
+}
+
+@Serializable
+private class PlayStateDto(
+    @SerialName("IsPaused") val isPaused: Boolean = false,
+    @SerialName("PositionTicks") val positionTicks: Long? = null,
+    @SerialName("SubtitleStreamIndex") val captionsIndex: Int? = null,
+)

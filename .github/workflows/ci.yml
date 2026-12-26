@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+
+      - run: cp .env.example .env
+
+      - name: Unit, component, integration and screenshot tests
+        run: ./gradlew :shared:verifyRoborazziAndroidHostTest
+
+      - name: Build the Android apps
+        run: ./gradlew :app:assembleDebug :opener:assembleDebug
+
+      # Linking needs a Mac, whose minutes cost ten times as much, so only the TestFlight workflow does it.
+      - name: Compile for iOS
+        run: ./gradlew :shared:compileKotlinIosArm64
+
+      - name: Upload test reports and screenshot differences
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: |
+            shared/build/reports/tests/
+            shared/build/outputs/roborazzi/
+          if-no-files-found: ignore
+          retention-days: 7

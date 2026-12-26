@@ -1,0 +1,163 @@
+package com.sloan.hestia.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sloan.hestia.TheaterState
+import com.sloan.hestia.TheaterViewModel
+import com.sloan.hestia.gear.MAX_VOLUME
+import com.sloan.hestia.gear.RECEIVER
+import com.sloan.hestia.gear.YouTube
+import com.sloan.hestia.library.Shelf
+import com.sloan.hestia.youtube.Video
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.delay
+
+private val SLEEP_AFTER = 5.minutes
+
+internal enum class Page { Home, Movies, Shows, Anime, YouTube, Seerr, Remote, Lights, Playing }
+
+/** How much room the screen gives: a phone held upright, one on its side, or a tablet. */
+internal enum class Space(val margin: Dp, val gap: Dp, val bar: Dp) {
+    Upright(margin = 14.dp, gap = 10.dp, bar = 48.dp),
+    Sideways(margin = 14.dp, gap = 8.dp, bar = 48.dp),
+    Roomy(margin = 40.dp, gap = 16.dp, bar = 56.dp),
+}
+
+internal val LocalSpace = staticCompositionLocalOf { Space.Roomy }
+
+private fun spaceFor(width: Dp, height: Dp) = when {
+    width < 600.dp -> Space.Upright
+    height < 520.dp -> Space.Sideways
+    else -> Space.Roomy
+}
+
+/** What to do when a server no longer takes this device's sign-in. */
+internal class SignInAgain(val homeAssistant: () -> Unit, val jellyfin: () -> Unit)
+
+internal val TheaterState.volume: Int get() = ((entities[RECEIVER]?.number("volume_level") ?: 0.0) * 100).roundToInt()
+
+/** The whole theater on one screen. [requests] fills the Seerr page, and [youTube] its own with what to do on play. */
+@Composable
+internal fun TheaterScreen(
+    viewModel: TheaterViewModel,
+    signIn: SignInAgain,
+    requests: @Composable () -> Unit,
+    youTube: @Composable (onPlay: (Video) -> Unit) -> Unit,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    var page by rememberSaveable { mutableStateOf(Page.Home) }
+    var openTitle by rememberSaveable { mutableStateOf<String?>(null) }
+    var wasShowing by rememberSaveable { mutableStateOf(false) }
+    var touches by remember { mutableIntStateOf(0) }
+    var asleep by remember { mutableStateOf(false) }
+    val onScreen = state.onScreen(viewModel)
+    val showing = onScreen != null
+
+    fun goTo(next: Page, title: String? = null) {
+        page = next
+        openTitle = title
+    }
+
+    LaunchedEffect(showing) {
+        if (showing && !wasShowing) page = Page.Playing
+        if (!showing && page == Page.Playing) page = Page.Home
+        wasShowing = showing
+    }
+    LaunchedEffect(touches) {
+        asleep = false
+        delay(SLEEP_AFTER)
+        asleep = true
+    }
+    BoxWithConstraints(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    awaitPointerEvent(PointerEventPass.Initial)
+                    touches++
+                }
+            }
+        },
+    ) {
+        CompositionLocalProvider(LocalSpace provides spaceFor(maxWidth, maxHeight)) {
+            Glow(state.volume.coerceAtMost(MAX_VOLUME) / MAX_VOLUME.toFloat(), banked = asleep || page == Page.Playing)
+            Frame(state, viewModel, page, onScreen, ::goTo, signIn) {
+                when (it) {
+                    Page.Home -> HomePage(state, viewModel, ::goTo)
+                    Page.Movies, Page.Shows, Page.Anime -> {
+                        val shelf = Shelf.valueOf(it.name)
+                        TitlesPage(shelf, state.local.shelves[shelf], state.local.episodes, openTitle, { id -> openTitle = id }, viewModel)
+                    }
+                    Page.YouTube -> youTube(viewModel::play)
+                    Page.Seerr -> requests()
+                    Page.Remote -> RemotePage(viewModel::press)
+                    Page.Lights -> LightsPage(state.entities, viewModel::turnDial, viewModel::press)
+                    Page.Playing -> onScreen?.let { MantelPage(it, state.entities, viewModel) }
+                }
+            }
+            AnimatedVisibility(asleep, enter = fadeIn(tween(900)), exit = fadeOut()) {
+                Box(Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }) {
+                    SleepScreen(onScreen, state.entities, state.local.shelves.values.flatten(), viewModel)
+                }
+            }
+        }
+    }
+}
+
+/** What stays around every page: the bar above, the dock below, and whatever needs saying in between. */
+@Composable
+private fun Frame(
+    state: TheaterState,
+    viewModel: TheaterViewModel,
+    page: Page,
+    onScreen: OnScreen?,
+    goTo: (Page) -> Unit,
+    signIn: SignInAgain,
+    content: @Composable (Page) -> Unit,
+) {
+    val space = LocalSpace.current
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = space.margin, vertical = space.gap),
+        Arrangement.spacedBy(space.gap),
+    ) {
+        if (!typing || space != Space.Sideways) TopBar(state, viewModel, onScreen.takeIf { page != Page.Playing }) { goTo(Page.Playing) }
+        Status(state, viewModel::dismissProblem, signIn)
+        Crossfade(page, Modifier.weight(1f), tween(180), label = "page", content = content)
+        if (state.youTube is YouTube.WhoIsWatching) WhoIsWatching(viewModel::press)
+        if (!typing) {
+            if (space == Space.Upright) VolumePill(state, viewModel, Modifier.fillMaxWidth())
+            Dock(page) { goTo(it) }
+        }
+    }
+}

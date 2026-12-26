@@ -1,0 +1,59 @@
+# Builds the iPhone and iPad app and uploads it to TestFlight. The README lists the secrets it needs.
+name: TestFlight
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    name: build and upload
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      ASC_KEY_PATH: /tmp/AuthKey.p8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Read the secrets
+        env:
+          ASC_API_KEY_BASE64: ${{ secrets.ASC_API_KEY_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          HESTIA_ENV: ${{ secrets.HESTIA_ENV }}
+        run: |
+          for name in ASC_API_KEY_BASE64 ASC_KEY_ID ASC_ISSUER_ID HESTIA_ENV; do
+            [[ -n ${!name} ]] || { echo "::error::The $name secret is not set."; exit 1; }
+          done
+          base64 -D <<<"$ASC_API_KEY_BASE64" > "$ASC_KEY_PATH"
+          printf '%s\n' "$HESTIA_ENV" > .env
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - run: brew install xcodegen
+
+      # The attempt keeps the build number rising when a run is retried.
+      - name: Archive
+        run: scripts/ios.sh --archive "${{ github.run_number }}.${{ github.run_attempt }}"
+
+      - name: Sign and upload
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          xcodebuild -exportArchive -archivePath ios/build/Hestia.xcarchive -exportPath ios/build/export \
+            -exportOptionsPlist ios/ExportOptions.plist -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"

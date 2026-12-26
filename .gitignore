@@ -1,0 +1,16 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+.env
+*.apk
+*.jks
+*.keystore
+.idea/
+ios/Shared.xcframework/
+ios/Hestia.xcodeproj/
+ios/.build/
+ios/xtool/
+ios/.sourcekit-lsp/
+ios/.bsp/
+ios/compose-resources/

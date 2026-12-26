@@ -1,0 +1,104 @@
+package com.sloan.hestia.ui
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.sin
+import kotlinx.coroutines.currentCoroutineContext
+
+private const val FRAME_NANOS = 33_000_000L
+private const val SQUASH = 1.2f
+
+private val Heat = arrayOf(
+    0f to Color(0xFFFFB057),
+    0.15f to Color(0xFFF5732B),
+    0.29f to Color(0xFFD4401F),
+    0.47f to Color(0xFF94211F),
+    0.68f to Color(0xFF57111C),
+    1f to Color(0xFF2B0913),
+)
+
+/** Seconds that pass at [speed] while this is on screen, about 30 times a second. They stand still when motion is turned off. */
+@Composable
+internal fun rememberSeconds(speed: Float = 1f): FloatState {
+    val seconds = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(speed) {
+        if (currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
+        var last = withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            if (now - last < FRAME_NANOS) continue
+            seconds.floatValue += speed * (now - last) / 1_000_000_000f
+            last = now
+        }
+    }
+    return seconds
+}
+
+/** The fire behind every page. It swells and ripples with [loudness], from 0 to 1, and dies down while [banked]. */
+@Composable
+internal fun Glow(loudness: Float, banked: Boolean) {
+    val loud by animateFloatAsState(loudness, tween(600))
+    val shade by animateFloatAsState(if (banked) 0.72f else 0f, tween(1_200))
+    val seconds by rememberSeconds(speed = 0.6f + 1.4f * loudness)
+    val ripple = remember { Animatable(1f) }
+    LaunchedEffect(loudness) {
+        ripple.snapTo(0f)
+        ripple.animateTo(1f, tween(1_100, easing = LinearEasing))
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        val reach = max(size.width, size.height) * (0.54f + 0.5f * loud)
+        val hearth = Offset(size.width / 2, size.height * 1.06f)
+        drawRect(Heat.last().second)
+        scale(1f, 1 / SQUASH, hearth) {
+            glow(hearth, reach * 1.45f, *Heat)
+            repeat(TONGUES) { tongue(it, seconds, loud, hearth, reach) }
+            val spread = ripple.value
+            if (spread < 1f) {
+                val light = Color(0xFFFFC27A)
+                glow(
+                    hearth, reach * (0.3f + 1.2f * spread),
+                    0.6f to light.copy(alpha = 0f), 0.84f to light.copy(alpha = 0.16f * (1 - spread)), 1f to light.copy(alpha = 0f),
+                )
+            }
+        }
+        if (shade > 0f) drawRect(Color(0xFF10040A), alpha = shade)
+    }
+}
+
+private const val TONGUES = 4
+
+/** One slow lick of heat, or a cooler dip between two. */
+private fun DrawScope.tongue(index: Int, seconds: Float, loud: Float, hearth: Offset, reach: Float) {
+    val turn = seconds * (0.16f + 0.05f * index) + index * PI.toFloat() * 0.7f
+    val color = if (index % 2 == 0) Color(0xFFFF7A32) else Color(0xFF3A0A16)
+    val center = Offset(hearth.x + cos(turn) * reach * 0.55f, hearth.y - reach * (0.42f + 0.16f * sin(turn * 1.7f)))
+    glow(center, reach * (0.42f + 0.12f * loud), 0f to color.copy(alpha = 0.2f + 0.22f * loud), 1f to color.copy(alpha = 0f))
+}
+
+private fun DrawScope.glow(center: Offset, radius: Float, vararg stops: Pair<Float, Color>) = drawRect(
+    Brush.radialGradient(*stops, center = center, radius = radius),
+    topLeft = Offset(0f, center.y - size.height * 2),
+    size = Size(size.width, size.height * 3),
+)

@@ -1,0 +1,71 @@
+package com.sloan.hestia.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sloan.hestia.CredentialStore
+import com.sloan.hestia.Credentials
+import com.sloan.hestia.JELLYFIN
+import com.sloan.hestia.JellyfinSignIn
+import com.sloan.hestia.SEERR
+import com.sloan.hestia.SeerrSignIn
+import com.sloan.hestia.Services
+import com.sloan.hestia.TheaterViewModel
+import com.sloan.hestia.approvedBy
+import com.sloan.hestia.library.JellyfinClient
+import com.sloan.hestia.requests.RequestsViewModel
+import com.sloan.hestia.requests.SeerrClient
+import com.sloan.hestia.theaterHttp
+import io.ktor.client.HttpClient
+
+/** The whole app. Asks for whatever sign-in [store] is missing, then shows the theater. */
+@Composable
+fun HestiaApp(store: CredentialStore) = TheaterTheme {
+    val http = remember { theaterHttp() }
+    var credentials by remember { mutableStateOf(store.load()) }
+    fun keep(change: Credentials.() -> Credentials) {
+        credentials = store.load().change().also(store::save)
+    }
+
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        val homeToken = credentials.homeAssistantToken
+        val jellyfinToken = credentials.jellyfinToken
+        if (homeToken == null || jellyfinToken == null) Glow(loudness = 0.3f, banked = false)
+        when {
+            homeToken == null -> HomeAssistantSetup { keep { copy(homeAssistantToken = it) } }
+            jellyfinToken == null -> QuickConnectSetup("Jellyfin", remember { JellyfinSignIn(http, JELLYFIN) }) {
+                keep { copy(jellyfinToken = it) }
+            }
+            else -> TheaterScreen(
+                viewModel = viewModel(key = "$homeToken$jellyfinToken".hashCode().toString()) {
+                    TheaterViewModel(Services(http, homeToken, jellyfinToken))
+                },
+                signIn = SignInAgain(
+                    homeAssistant = { keep { copy(homeAssistantToken = null) } },
+                    jellyfin = { keep { copy(jellyfinToken = null) } },
+                ),
+                requests = { Requests(http, credentials.seerrCookie, jellyfinToken) { keep { copy(seerrCookie = it) } } },
+                youTube = { onPlay ->
+                    YouTubePage(http, credentials.youTube, { keep { copy(youTube = it) } }, onPlay)
+                },
+            )
+        }
+    }
+}
+
+/** Seerr takes Jellyfin's word for who this is, so nobody ever signs in to it by hand. */
+@Composable
+private fun Requests(http: HttpClient, cookie: String?, jellyfinToken: String, onSignedIn: (String) -> Unit) = RequestsPage(
+    viewModel(key = "requests${jellyfinToken.hashCode()}") {
+        val jellyfin = JellyfinClient(http, JELLYFIN, jellyfinToken)
+        RequestsViewModel(SeerrClient(http, SEERR, cookie) { SeerrSignIn(http, SEERR).approvedBy(jellyfin).also(onSignedIn) })
+    },
+)
