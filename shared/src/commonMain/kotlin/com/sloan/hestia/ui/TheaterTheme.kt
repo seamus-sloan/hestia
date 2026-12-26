@@ -52,7 +52,10 @@ fun TheaterTheme(content: @Composable () -> Unit) {
         Font(Res.font.gabarito_700, FontWeight.Bold),
     )
     val plain = Typography()
-    val typography = plain.copy(bodyLarge = plain.bodyLarge.copy(fontFamily = gabarito, fontWeight = FontWeight.Medium))
+    val typography = plain.copy(
+        bodyLarge = plain.bodyLarge.copy(fontFamily = gabarito, fontWeight = FontWeight.Medium),
+        labelLarge = plain.labelLarge.copy(fontFamily = gabarito),
+    )
     MaterialTheme(colorScheme = Colors, typography = typography) {
         CompositionLocalProvider(LocalContentColor provides Hearth.Cream, content = content)
     }

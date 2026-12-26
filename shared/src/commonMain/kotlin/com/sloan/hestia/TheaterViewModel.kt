@@ -7,6 +7,8 @@ import com.sloan.hestia.gear.GearException
 import com.sloan.hestia.gear.Link
 import com.sloan.hestia.gear.Mode
 import com.sloan.hestia.gear.ServiceCall
+import com.sloan.hestia.gear.followDial
+import com.sloan.hestia.gear.gap
 import com.sloan.hestia.library.Episode
 import com.sloan.hestia.library.Player
 import com.sloan.hestia.library.Shelf
@@ -31,6 +33,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
 
 private val PLAYER_CHECK_INTERVAL = 3.seconds
+/** Jellyfin on the projector ignores a jump that comes while it is still making the last one. */
+private val SEEK_GAP = 1.5.seconds
 private val LIBRARY_RETRY_INTERVAL = 10.seconds
 private val LIBRARY_REFRESH_INTERVAL = 10.minutes
 
@@ -58,6 +62,7 @@ data class LocalState(
 class TheaterViewModel(private val services: Services) : ViewModel() {
     private val local = MutableStateFlow(LocalState())
     private val dials = mutableMapOf<String, Channel<ServiceCall>>()
+    private val seeks = Channel<Duration>(Channel.CONFLATED)
     private val libraryChanges = MutableStateFlow(0)
     private var task: Job? = null
 
@@ -78,6 +83,9 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
             local.update { it.copy(upNext = upNext) }
         }
         viewModelScope.launch { followPlayer() }
+        viewModelScope.launch {
+            followDial(seeks, SEEK_GAP) { position -> withPlayer { services.jellyfin.seek(it, position) } }
+        }
     }
 
     fun posterUrl(itemId: String) = services.jellyfin.posterUrl(itemId)
@@ -122,18 +130,20 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
 
     /** Sends [call] while a dial moves, skipping values that newer ones have replaced. */
     fun turnDial(call: ServiceCall) {
-        dials.getOrPut(call.entityId, ::newDial).trySend(call)
+        dials.getOrPut(call.entityId) { newDial(call.gap) }.trySend(call)
     }
 
-    private fun newDial() = Channel<ServiceCall>(Channel.CONFLATED).also { turns ->
-        viewModelScope.launch { for (turn in turns) attempt { services.home.call(turn) } }
+    private fun newDial(gap: Duration) = Channel<ServiceCall>(Channel.CONFLATED).also { turns ->
+        viewModelScope.launch { followDial(turns, gap) { turn -> attempt { services.home.call(turn) } } }
     }
 
     fun togglePause() = withPlayer { services.jellyfin.togglePause(it) }
 
     fun stop() = withPlayer { services.jellyfin.stop(it) }
 
-    fun seek(position: Duration) = withPlayer { services.jellyfin.seek(it, position) }
+    fun seek(position: Duration) {
+        seeks.trySend(position)
+    }
 
     fun showCaptions(index: Int?) = withPlayer { services.jellyfin.showCaptions(it, index) }
 
