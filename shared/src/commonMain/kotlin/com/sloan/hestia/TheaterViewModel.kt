@@ -10,6 +10,7 @@ import com.sloan.hestia.gear.ServiceCall
 import com.sloan.hestia.gear.followDial
 import com.sloan.hestia.gear.gap
 import com.sloan.hestia.library.Episode
+import com.sloan.hestia.library.Jumps
 import com.sloan.hestia.library.Player
 import com.sloan.hestia.library.Shelf
 import com.sloan.hestia.library.Title
@@ -33,8 +34,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
 
 private val PLAYER_CHECK_INTERVAL = 3.seconds
-/** Jellyfin on the projector ignores a jump that comes while it is still making the last one. */
-private val SEEK_GAP = 1.5.seconds
 private val LIBRARY_RETRY_INTERVAL = 10.seconds
 private val LIBRARY_REFRESH_INTERVAL = 10.minutes
 
@@ -62,7 +61,7 @@ data class LocalState(
 class TheaterViewModel(private val services: Services) : ViewModel() {
     private val local = MutableStateFlow(LocalState())
     private val dials = mutableMapOf<String, Channel<ServiceCall>>()
-    private val seeks = Channel<Duration>(Channel.CONFLATED)
+    private val jumps = Jumps(services.jellyfin)
     private val libraryChanges = MutableStateFlow(0)
     private var task: Job? = null
 
@@ -83,9 +82,7 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
             local.update { it.copy(upNext = upNext) }
         }
         viewModelScope.launch { followPlayer() }
-        viewModelScope.launch {
-            followDial(seeks, SEEK_GAP) { position -> withPlayer { services.jellyfin.seek(it, position) } }
-        }
+        viewModelScope.launch { jumps.follow { attempt(it) } }
     }
 
     fun posterUrl(itemId: String) = services.jellyfin.posterUrl(itemId)
@@ -137,12 +134,14 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
         viewModelScope.launch { followDial(turns, gap) { turn -> attempt { services.home.call(turn) } } }
     }
 
-    fun togglePause() = withPlayer { services.jellyfin.togglePause(it) }
+    fun togglePause() {
+        if (!jumps.togglePause()) withPlayer { services.jellyfin.togglePause(it) }
+    }
 
     fun stop() = withPlayer { services.jellyfin.stop(it) }
 
     fun seek(position: Duration) {
-        seeks.trySend(position)
+        jumps.jumpTo(position)
     }
 
     fun showCaptions(index: Int?) = withPlayer { services.jellyfin.showCaptions(it, index) }
@@ -198,9 +197,11 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
             } catch (_: IOException) {
                 local.value.player
             }
-            val finished = local.value.player?.nowPlaying?.itemId
-            local.update { it.copy(player = player) }
-            if (finished != null && finished != player?.nowPlaying?.itemId) libraryChanges.update { it + 1 }
+            if (!jumps.underWay) {
+                val finished = local.value.player?.nowPlaying?.itemId
+                local.update { it.copy(player = player) }
+                if (finished != null && finished != player?.nowPlaying?.itemId) libraryChanges.update { it + 1 }
+            }
             delay(PLAYER_CHECK_INTERVAL)
         }
     }

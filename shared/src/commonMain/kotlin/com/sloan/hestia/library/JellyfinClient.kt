@@ -95,9 +95,11 @@ class JellyfinClient(private val http: HttpClient, private val server: String, p
     suspend fun togglePause(player: Player) =
         post { appendPathSegments("Sessions", player.sessionId, "Playing", "PlayPause") }
 
+    override suspend fun pause(player: Player) = post { appendPathSegments("Sessions", player.sessionId, "Playing", "Pause") }
+
     suspend fun stop(player: Player) = post { appendPathSegments("Sessions", player.sessionId, "Playing", "Stop") }
 
-    suspend fun seek(player: Player, position: Duration) = post {
+    override suspend fun seek(player: Player, position: Duration) = post {
         appendPathSegments("Sessions", player.sessionId, "Playing", "Seek")
         parameters.append("seekPositionTicks", position.ticks.toString())
     }

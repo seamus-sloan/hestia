@@ -77,4 +77,6 @@ interface ProjectorPlayer {
     /** Returns the projector's player, or null while its Jellyfin app is closed. */
     suspend fun projector(): Player?
     suspend fun play(player: Player, itemId: String, from: Duration)
+    suspend fun seek(player: Player, position: Duration)
+    suspend fun pause(player: Player)
 }

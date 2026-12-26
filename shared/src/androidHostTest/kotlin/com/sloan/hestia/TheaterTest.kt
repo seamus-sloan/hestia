@@ -61,6 +61,10 @@ private class FakeTheater(
         if (isOpen) playing = showing(itemId)
     }
 
+    override suspend fun seek(player: Player, position: Duration) = error("The theater never jumps")
+
+    override suspend fun pause(player: Player) = error("The theater never pauses")
+
     fun nowPlaying() = playing?.itemId
 }
 
