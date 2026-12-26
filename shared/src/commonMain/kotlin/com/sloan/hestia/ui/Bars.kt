@@ -250,7 +250,6 @@ private val Page.icon: ImageVector
         Page.Seerr -> Icons.Plus
         Page.Remote -> Icons.Remote
         Page.Lights -> Icons.Bulb
-        Page.Playing -> Icons.Play
     }
 
 /** The [pages] this room has. */

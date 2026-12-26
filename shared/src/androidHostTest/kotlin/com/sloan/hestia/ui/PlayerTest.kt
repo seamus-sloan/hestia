@@ -1,6 +1,6 @@
 package com.sloan.hestia.ui
 
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -30,29 +30,29 @@ class PlayheadTest {
 
     private fun show() = compose.setContent {
         playhead = rememberPlayhead(film) { seeks += it }
-        Shelf(film, playhead, Modifier.size(300.dp, 38.dp))
+        SeekBar(film, playhead, Modifier.width(300.dp))
     }
 
     @Test
     fun `keeps the whole drag when the film moves on during it`() {
         show()
-        val shelf = compose.onNodeWithContentDescription("0 min in")
+        val bar = compose.onNodeWithContentDescription("Place in the film")
 
-        shelf.performTouchInput { down(Offset(0f, centerY)); moveBy(Offset(width * 0.5f, 0f)) }
+        bar.performTouchInput { down(Offset(0f, centerY)); moveBy(Offset(width * 0.5f, 0f)) }
         film = film.copy(position = 3.seconds)
         compose.waitForIdle()
-        shelf.performTouchInput { moveBy(Offset(width * 0.25f, 0f)); up() }
+        bar.performTouchInput { moveBy(Offset(width * 0.25f, 0f)); up() }
 
         compose.runOnIdle { seeks.single() shouldBeGreaterThan 60.minutes }
     }
 
     @Test
-    fun `goes back again from where the last press went`() {
+    fun `skips again from where the last press went`() {
         film = film.copy(position = 60.seconds)
         show()
 
-        compose.runOnIdle { playhead.back(10.seconds) }
-        compose.runOnIdle { playhead.back(10.seconds) }
+        compose.runOnIdle { playhead.skip((-10).seconds) }
+        compose.runOnIdle { playhead.skip((-10).seconds) }
 
         compose.runOnIdle { seeks.shouldContainExactly(50.seconds, 40.seconds) }
     }

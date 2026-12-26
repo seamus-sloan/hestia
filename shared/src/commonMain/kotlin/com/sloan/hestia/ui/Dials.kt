@@ -110,7 +110,7 @@ internal fun Slider(label: String, state: DialState, max: Int, modifier: Modifie
         Canvas(Modifier.fillMaxSize().turns(state, label, max, travel = maxWidth)) { slider(state.shown / max.toFloat(), track) }
     }
 
-private fun DrawScope.slider(part: Float, track: Color) {
+internal fun DrawScope.slider(part: Float, track: Color) {
     val knob = 13.dp.toPx()
     val thick = 12.dp.toPx()
     val top = (size.height - thick) / 2

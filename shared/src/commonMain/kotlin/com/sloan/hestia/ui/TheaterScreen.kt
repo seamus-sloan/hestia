@@ -47,10 +47,13 @@ import kotlinx.coroutines.delay
 
 private val SLEEP_AFTER = 5.minutes
 
-internal enum class Page { Home, Movies, Shows, Anime, YouTube, Seerr, Remote, Lights, Playing }
+/** How much darker the fire is while something plays, for a dark room. */
+private const val DIMMED_FOR_FILM = 0.5f
 
-/** What this room's dock holds: every page but the one that opens by itself, or only the lights where there is nothing else. */
-private val Room.pages get() = if (this == Room.Theater) Page.entries - Page.Playing else listOf(Page.Lights)
+internal enum class Page { Home, Movies, Shows, Anime, YouTube, Seerr, Remote, Lights }
+
+/** What this room's dock holds: every page, or only the lights where there is nothing else. */
+private val Room.pages get() = if (this == Room.Theater) Page.entries else listOf(Page.Lights)
 
 /** How much room the screen gives: a phone held upright, one on its side, or a tablet. */
 internal enum class Space(val margin: Dp, val gap: Dp, val bar: Dp) {
@@ -100,8 +103,7 @@ internal fun TheaterScreen(
     }
 
     LaunchedEffect(room, showing) {
-        if (showing && !wasShowing) page = Page.Playing
-        if (!showing && page == Page.Playing) page = Page.Home
+        if (showing && !wasShowing) page = Page.Remote
         wasShowing = showing
     }
     LaunchedEffect(touches) {
@@ -120,7 +122,10 @@ internal fun TheaterScreen(
         },
     ) {
         CompositionLocalProvider(LocalSpace provides spaceFor(maxWidth, maxHeight)) {
-            Glow(if (room == Room.Theater) state.volume.coerceAtMost(MAX_VOLUME) / MAX_VOLUME.toFloat() else state.brightnessIn(room), banked = asleep || page == Page.Playing)
+            Glow(
+                loudness = if (room == Room.Theater) state.volume.coerceAtMost(MAX_VOLUME) / MAX_VOLUME.toFloat() else state.brightnessIn(room),
+                shade = if (onScreen?.paused == false) DIMMED_FOR_FILM else 0f,
+            )
             Frame(room, goToRoom, state, viewModel, page, onScreen, ::goTo, signIn) {
                 when (it) {
                     Page.Home -> HomePage(state, viewModel, ::goTo)
@@ -130,14 +135,18 @@ internal fun TheaterScreen(
                     }
                     Page.YouTube -> youTube(viewModel::play)
                     Page.Seerr -> requests()
-                    Page.Remote -> RemotePage(viewModel::press) { viewModel.switchTo(Mode.Off) }
+                    Page.Remote -> RemotePage(onScreen, viewModel) { viewModel.switchTo(Mode.Off) }
                     Page.Lights -> LightsPage(room.lights, state.entities, viewModel::turnDial, viewModel::press)
-                    Page.Playing -> onScreen?.let { MantelPage(it, state.entities, viewModel) }
                 }
             }
             AnimatedVisibility(asleep, enter = fadeIn(tween(900)), exit = fadeOut()) {
                 Box(Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }) {
-                    SleepScreen(onScreen, state.entities, state.local.shelves.values.flatten(), viewModel)
+                    SleepScreen(
+                        onScreen,
+                        playing = room == Room.Theater && state.mode == Mode.PlayStation,
+                        state.local.shelves.values.flatten(),
+                        viewModel::posterUrl,
+                    )
                 }
             }
         }
@@ -163,7 +172,7 @@ private fun Frame(
         Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = space.margin, vertical = space.gap),
         Arrangement.spacedBy(space.gap),
     ) {
-        if (!typing || space != Space.Sideways) TopBar(room, goToRoom, state, viewModel, onScreen.takeIf { page != Page.Playing }) { goTo(Page.Playing) }
+        if (!typing || space != Space.Sideways) TopBar(room, goToRoom, state, viewModel, onScreen.takeIf { page != Page.Remote }) { goTo(Page.Remote) }
         Status(state, viewModel::dismissProblem, signIn)
         Crossfade(page, Modifier.weight(1f), tween(180), label = "page", content = content)
         if (room == Room.Theater && state.youTube is YouTube.WhoIsWatching) WhoIsWatching(viewModel::press)

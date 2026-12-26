@@ -56,11 +56,11 @@ internal fun rememberSeconds(speed: Float = 1f): FloatState {
     return seconds
 }
 
-/** The fire behind every page. It swells and ripples with [loudness], from 0 to 1, and dies down while [banked]. */
+/** The fire behind every page. It swells and ripples with [loudness], from 0 to 1, and dies down as [shade] nears 1. */
 @Composable
-internal fun Glow(loudness: Float, banked: Boolean) {
+internal fun Glow(loudness: Float, shade: Float = 0f) {
     val loud by animateFloatAsState(loudness, tween(600))
-    val shade by animateFloatAsState(if (banked) 0.72f else 0f, tween(1_200))
+    val dimmed by animateFloatAsState(shade, tween(1_200))
     val seconds by rememberSeconds(speed = 0.6f + 1.4f * loudness)
     val ripple = remember { Animatable(1f) }
     LaunchedEffect(loudness) {
@@ -83,7 +83,7 @@ internal fun Glow(loudness: Float, banked: Boolean) {
                 )
             }
         }
-        if (shade > 0f) drawRect(Color(0xFF10040A), alpha = shade)
+        if (dimmed > 0f) drawRect(Color(0xFF10040A), alpha = dimmed)
     }
 }
 

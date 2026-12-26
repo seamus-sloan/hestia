@@ -14,8 +14,6 @@ colors:
   cream: "#FFF0DA"
   apricot: "#FFD0A6"
   ink: "#3D0A12"
-  tile: "#FFE9C0"
-  tile-ink: "#8F2716"
 typography:
   display:
     fontFamily: "Gabarito"
@@ -51,7 +49,6 @@ typography:
     fontWeight: 500
     lineHeight: 1.25
 rounded:
-  tile: "10dp"
   poster: "16dp"
   row: "20dp"
   menu: "22dp"
@@ -105,10 +102,6 @@ components:
     backgroundColor: "{colors.raised}"
     textColor: "{colors.cream}"
     rounded: "{rounded.scene}"
-  hearth-tile:
-    backgroundColor: "{colors.tile}"
-    textColor: "{colors.tile-ink}"
-    rounded: "{rounded.tile}"
 ---
 
 # Design System: Hestia
@@ -121,7 +114,7 @@ The tokens live in `shared/src/commonMain/kotlin/com/sloan/hestia/ui/TheaterThem
 
 The tablet is the fireplace of the theater. A fire glows from below the bottom edge of every page, and it is the volume: turn the sound up and it swells, turn it down and it sinks. Controls are pieces of dark glass in front of it, and whatever is on or picked takes the colour of the flames.
 
-While something plays, the glow dies down and a real hearth takes its place: the picture hangs over a mantel, candles stand for the lights, one more burns down with the film, and the tiles around the fire are the controls. The scene is drawn, warm and a little storybook, but every part of it works.
+While something plays, the glow dies down so the film is the brightest thing in the room.
 
 It is made for a dark room and tired eyes at arm's length: large targets, few words, no white and no blue light.
 
@@ -139,9 +132,6 @@ Every colour belongs to a fire at night: burgundy dark, orange flame, cream ligh
 ### Primary
 - **Ember** (`ember`, drawn as a gradient from `ember-light` through `ember` to `ember-deep`): whatever is on, current, or the one thing to press.
 - **Highlight** (`highlight`): the flat stand-in for Ember where a gradient would be too much, such as a selected chip, the border of the picked card, progress, and the current choice in a menu.
-
-### Secondary
-- **Tile** and **Tile Ink** (`tile`, `tile-ink`): the glazed tiles beside the fire on the Playing page, and nowhere else.
 
 ### Neutral
 - **Night** (`night`): the background, and the coldest edge of the glow.
@@ -209,8 +199,6 @@ There are no shadows. Depth comes from light: the glow is furthest back, Wells l
 
 Anything pressed is round-ended or a circle. Pictures and blocks have soft corners that grow with their size: 16dp for a poster, 20dp for a row or card, 24dp for a scene, 26dp for large pictures, 28dp for a remote key and 30dp for a room.
 
-The Playing page is the exception, because it is built from masonry: a square-shouldered gilt frame (4dp), a flat mantel (8dp), glazed tiles (10dp) and an arched firebox.
-
 ## Components
 
 ### Buttons
@@ -246,11 +234,11 @@ Calm until they matter.
 ### The Glow
 The fire behind every page (`Glow.kt`). Its height follows the volume, or the lights in a room without any, and a ring of light spreads through it when that changes. It darkens while something plays or the app sleeps.
 
-### The Mantel
-The Playing page (`MantelPage.kt`, `Fire.kt`). The flames follow the volume and sink to embers when paused. The mantel's edge shows how far in the film is, and dragging along it seeks. The outer candles switch the Theater and Gaming lights.
+### The Player
+What the Remote page shows beside the pad while something plays (`Player.kt`): the picture, the name, how far in it is, and the controls. Pause is the only lit control, so the pad's OK rests until nothing plays. Dragging the bar jumps when the finger lets go. A video that doesn't tell its length gets only pause and stop.
 
 ### The Sleep Screen
-Posters drift past under a dim layer and a slowly wandering clock. While something plays, it is the mantel at about half brightness instead.
+Posters drift past a dark vignette with a slowly wandering clock. While something plays, its poster, its name and when it ends wander along with the clock. PlayStation shows a gamepad.
 
 ### Motion
 - Pages crossfade in 180ms. The glow follows the volume over 600ms and darkens over 1.2s.
@@ -269,5 +257,4 @@ Posters drift past under a dim layer and a slowly wandering clock. While somethi
 - **Don't** add shadows, white surfaces or a light theme.
 - **Don't** use Ember for something that is neither on, current nor the main action.
 - **Don't** put two lit buttons side by side unless both are really on.
-- **Don't** use the tiles, gilt or mantel outside the Playing page.
 - **Don't** show entity ids, device models or server names where a person's word would do.

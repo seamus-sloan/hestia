@@ -38,7 +38,7 @@ fun HestiaApp(store: CredentialStore) = TheaterTheme {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val homeToken = credentials.homeAssistantToken
         val jellyfinToken = credentials.jellyfinToken
-        if (homeToken == null || jellyfinToken == null) Glow(loudness = 0.3f, banked = false)
+        if (homeToken == null || jellyfinToken == null) Glow(loudness = 0.3f)
         when {
             homeToken == null -> HomeAssistantSetup { keep { copy(homeAssistantToken = it) } }
             jellyfinToken == null -> QuickConnectSetup("Jellyfin", remember { JellyfinSignIn(http, JELLYFIN) }) {

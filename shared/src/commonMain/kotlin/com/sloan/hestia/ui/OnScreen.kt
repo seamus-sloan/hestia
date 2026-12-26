@@ -14,6 +14,8 @@ internal class OnScreen(
     val title: String,
     val detail: String?,
     val artUrl: String?,
+    /** A tall picture, which only the library has. */
+    val posterUrl: String? = null,
     val paused: Boolean,
     /** How far in it is and its captions, which only Jellyfin tells. */
     val film: NowPlaying? = null,
@@ -31,6 +33,7 @@ internal fun TheaterState.onScreen(viewModel: TheaterViewModel): OnScreen? {
             title = film.title,
             detail = film.detail,
             artUrl = viewModel.backdropUrl(film.artId),
+            posterUrl = viewModel.posterUrl(film.artId),
             paused = film.paused,
             film = film,
             togglePause = viewModel::togglePause,

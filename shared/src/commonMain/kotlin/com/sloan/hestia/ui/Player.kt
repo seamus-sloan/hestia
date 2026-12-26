@@ -1,0 +1,183 @@
+package com.sloan.hestia.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.sloan.hestia.TheaterViewModel
+import com.sloan.hestia.library.NowPlaying
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+
+private val BACK = (-10).seconds
+private val AHEAD = 30.seconds
+
+/** How long a jump is trusted over the projector, which takes a few seconds to report it. */
+private val SEEK_SETTLE = 6.seconds
+
+/** What's playing and how to control it. A video the projector tells little about gets only what it can do. */
+@Composable
+internal fun Player(onScreen: OnScreen, viewModel: TheaterViewModel, modifier: Modifier = Modifier) {
+    val film = onScreen.film
+    val playhead = rememberPlayhead(film, viewModel::seek)
+    val space = LocalSpace.current
+    val roomy = space == Space.Roomy
+    Column(modifier, Arrangement.spacedBy(if (roomy) 14.dp else 6.dp, Alignment.CenterVertically)) {
+        if (roomy) {
+            Art(onScreen.artUrl, Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(max = 330.dp).fillMaxHeight())
+            Names(onScreen, playhead, 40f)
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Art(onScreen.artUrl, Modifier.width(if (space == Space.Upright) 130.dp else 190.dp).aspectRatio(16f / 9f))
+                Names(onScreen, playhead, 24f)
+            }
+        }
+        if (film != null && film.length.isPositive()) SeekBar(film, playhead)
+        Transport(onScreen, playhead, viewModel)
+    }
+}
+
+@Composable
+private fun Names(onScreen: OnScreen, playhead: Playhead, size: Float) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val detail = if (size > 30) 20.sp else 16.sp
+    Heading(onScreen.title, size.sp)
+    onScreen.detail?.let { Detail(it, size = detail) }
+    onScreen.film?.takeIf { it.length.isPositive() }?.let {
+        Detail("${runtime(playhead.position)} in, ${runtime(it.length - playhead.position)} left", size = detail)
+    }
+}
+
+@Composable
+private fun Transport(onScreen: OnScreen, playhead: Playhead, viewModel: TheaterViewModel) {
+    val roomy = LocalSpace.current == Space.Roomy
+    val small = if (roomy) 72.dp else 52.dp
+    val film = onScreen.film
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(if (roomy) 18.dp else 12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+        if (film != null && film.captions.isNotEmpty()) CaptionsButton(film, small, viewModel::showCaptions)
+        if (film != null) RoundButton(Icons.Rewind, "Back 10 seconds", small) { playhead.skip(BACK) }
+        RoundButton(if (onScreen.paused) Icons.Play else Icons.Pause, if (onScreen.paused) "Resume" else "Pause", small * 1.3f, lit = true, onScreen.togglePause)
+        if (film != null) RoundButton(Icons.Forward, "Skip 30 seconds", small) { playhead.skip(AHEAD) }
+        RoundButton(Icons.Stop, "Stop", small, onClick = onScreen.stop)
+    }
+}
+
+@Composable
+private fun RoundButton(icon: ImageVector, label: String, size: Dp, lit: Boolean = false, onClick: () -> Unit) =
+    Pressable(onClick, Modifier.size(size), lit) { Glyph(icon, label, size * 0.42f) }
+
+@Composable
+private fun CaptionsButton(film: NowPlaying, size: Dp, onSelect: (Int?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    fun choose(index: Int?) {
+        open = false
+        onSelect(index)
+    }
+    Box {
+        RoundButton(Icons.Captions, "Captions", size) { open = true }
+        Menu(open, { open = false }) {
+            MenuChoice("Off", selected = film.activeCaptions == null) { choose(null) }
+            film.captions.forEach { captions ->
+                MenuChoice(captions.label, selected = captions.index == film.activeCaptions) { choose(captions.index) }
+            }
+        }
+    }
+}
+
+/** Where in the film it is: where a finger put it until the projector gets there, then where the projector says. */
+internal class Playhead {
+    var film by mutableStateOf<NowPlaying?>(null)
+    var held by mutableStateOf<Duration?>(null)
+    var dragging by mutableStateOf(false)
+    var seek: (Duration) -> Unit = {}
+
+    val position get() = held ?: film?.position ?: Duration.ZERO
+
+    /** Jumps [by] this much from here, back when it is negative. */
+    fun skip(by: Duration) = jumpTo(position + by)
+
+    fun jumpTo(position: Duration) {
+        moveTo(position)
+        held?.let(seek)
+    }
+
+    fun moveTo(position: Duration) {
+        held = position.coerceIn(Duration.ZERO, film?.length ?: return)
+    }
+}
+
+@Composable
+internal fun rememberPlayhead(film: NowPlaying?, seek: (Duration) -> Unit): Playhead {
+    val playhead = remember(film?.itemId) { Playhead() }
+    playhead.film = film
+    playhead.seek = seek
+    LaunchedEffect(playhead, playhead.held, playhead.dragging) {
+        if (!playhead.dragging && playhead.held != null) {
+            delay(SEEK_SETTLE)
+            playhead.held = null
+        }
+    }
+    return playhead
+}
+
+/** How far in the film is. It moves from where it is, so a stray tap never jumps, and the projector follows once the finger lets go. */
+@Composable
+internal fun SeekBar(film: NowPlaying, playhead: Playhead, modifier: Modifier = Modifier) = BoxWithConstraints(modifier.fillMaxWidth().height(48.dp)) {
+    val width = constraints.maxWidth
+    val part = (playhead.position / film.length).toFloat()
+    val drag = rememberDraggableState { playhead.moveTo(playhead.position + film.length * (it / width).toDouble()) }
+    val track = MaterialTheme.colorScheme.outlineVariant
+    Canvas(
+        Modifier.fillMaxSize()
+            .semantics {
+                contentDescription = "Place in the film"
+                stateDescription = "${runtime(playhead.position)} in"
+                progressBarRangeInfo = ProgressBarRangeInfo(part, 0f..1f)
+                setProgress { target ->
+                    playhead.jumpTo(film.length * target.toDouble())
+                    true
+                }
+            }
+            .draggable(
+                state = drag,
+                orientation = Orientation.Horizontal,
+                onDragStarted = { playhead.dragging = true },
+                onDragStopped = {
+                    playhead.dragging = false
+                    playhead.held?.let(playhead.seek)
+                },
+            ),
+    ) { slider(part, track) }
+}

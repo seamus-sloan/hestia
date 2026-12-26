@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import com.sloan.hestia.TheaterViewModel
 import com.sloan.hestia.gear.ServiceCall
 import com.sloan.hestia.gear.openLink
 import com.sloan.hestia.gear.pressKey
@@ -43,9 +45,48 @@ private val Apps = listOf(
     RemoteKey("YouTube", Icons.Video, openLink("https://www.youtube.com")),
 )
 
-/** The projector's own remote: a pad with keys either side of it, or under it on a phone held upright. */
+/** The projector's own remote, beside what's playing when something is. */
 @Composable
-internal fun RemotePage(press: (ServiceCall) -> Unit, turnOff: () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
+internal fun RemotePage(onScreen: OnScreen?, viewModel: TheaterViewModel, turnOff: () -> Unit) =
+    if (onScreen == null) IdleRemote(viewModel::press, turnOff) else PlayingRemote(onScreen, viewModel, turnOff)
+
+@Composable
+private fun PlayingRemote(onScreen: OnScreen, viewModel: TheaterViewModel, turnOff: () -> Unit) {
+    val space = LocalSpace.current
+    val keys = @Composable { modifier: Modifier ->
+        Moves.take(2).forEach { KeyBlock(it, viewModel::press, modifier) }
+        OffBlock(turnOff, modifier)
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val room = DpSize(maxWidth, maxHeight)
+        when (space) {
+            Space.Upright -> Column(Modifier.fillMaxSize(), Arrangement.spacedBy(space.gap), Alignment.CenterHorizontally) {
+                Player(onScreen, viewModel, Modifier.fillMaxWidth())
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
+                    Pad(viewModel::press, min(min(maxWidth, maxHeight), 320.dp), okLit = false)
+                }
+                Row(Modifier.fillMaxWidth().height(64.dp), Arrangement.spacedBy(space.gap)) { keys(Modifier.weight(1f)) }
+            }
+            Space.Sideways -> Row(Modifier.fillMaxSize(), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
+                Player(onScreen, viewModel, Modifier.weight(1f).fillMaxHeight())
+                Pad(viewModel::press, min(room.height, PAD_SIZE), okLit = false)
+                Column(Modifier.width(92.dp).fillMaxHeight(), Arrangement.spacedBy(space.gap)) { keys(Modifier.weight(1f)) }
+            }
+            Space.Roomy -> Row(Modifier.fillMaxSize(), Arrangement.spacedBy(56.dp), Alignment.CenterVertically) {
+                Player(onScreen, viewModel, Modifier.weight(1f).fillMaxHeight())
+                val pad = min(min(room.height - 104.dp, room.width * 0.34f), PAD_SIZE)
+                Column(Modifier.width(pad), Arrangement.spacedBy(20.dp)) {
+                    Pad(viewModel::press, pad, okLit = false)
+                    Row(Modifier.fillMaxWidth().height(84.dp), Arrangement.spacedBy(space.gap)) { keys(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+/** A pad with keys either side of it, or under it on a phone held upright. */
+@Composable
+private fun IdleRemote(press: (ServiceCall) -> Unit, turnOff: () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
     val room = DpSize(maxWidth, maxHeight)
     val gap = LocalSpace.current.gap
     if (LocalSpace.current == Space.Upright) {
@@ -93,7 +134,7 @@ private fun Block(label: String, icon: ImageVector, modifier: Modifier, onClick:
     }
 
 @Composable
-private fun Pad(press: (ServiceCall) -> Unit, size: Dp) =
+private fun Pad(press: (ServiceCall) -> Unit, size: Dp, okLit: Boolean = true) =
     Box(Modifier.size(size).clip(CircleShape).background(Hearth.Well.copy(alpha = 0.35f)).border(3.dp, Hearth.Cream.copy(alpha = 0.35f), CircleShape).padding(size * 0.03f)) {
         listOf(
             Triple(Icons.Up, "Up", Alignment.TopCenter),
@@ -103,7 +144,7 @@ private fun Pad(press: (ServiceCall) -> Unit, size: Dp) =
         ).forEach { (icon, label, place) ->
             Pressable({ press(pressKey("DPAD_${label.uppercase()}")) }, Modifier.align(place).size(size * 0.28f)) { Glyph(icon, label, size * 0.09f) }
         }
-        Pressable({ press(pressKey("DPAD_CENTER")) }, Modifier.align(Alignment.Center).size(size * 0.32f), lit = true) {
+        Pressable({ press(pressKey("DPAD_CENTER")) }, Modifier.align(Alignment.Center).size(size * 0.32f), okLit, rest = Hearth.Raised) {
             Heading("OK", (size.value * 0.085f).sp)
         }
     }
