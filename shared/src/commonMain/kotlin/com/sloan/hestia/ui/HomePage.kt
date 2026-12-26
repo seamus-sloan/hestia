@@ -40,7 +40,7 @@ import com.sloan.hestia.library.UpNext
 
 private const val ARRIVALS_PER_SHELF = 6
 
-private class Action(val label: String, val icon: ImageVector, val lit: Boolean = false, val run: () -> Unit)
+private class Action(val label: String, val icon: ImageVector, val lit: Boolean = false, val turnsOff: Boolean = false, val run: () -> Unit)
 
 /** Where the app opens: what to carry on with, the things done every night, and what's new. */
 @Composable
@@ -80,10 +80,10 @@ internal fun HomePage(state: TheaterState, viewModel: TheaterViewModel, goTo: (P
 private fun actions(state: TheaterState, viewModel: TheaterViewModel, goTo: (Page, String?) -> Unit): List<Action> {
     val unwatched = state.local.shelves[Shelf.Movies].orEmpty().filterNot(Title::watched)
     return listOf(
-        Action("YouTube", Icons.Video) { goTo(Page.YouTube, null) },
+        Action("Movie", Icons.Clap, lit = state.mode == Mode.Movie) { viewModel.switchTo(Mode.Movie) },
         Action("PlayStation", Icons.Gamepad, lit = state.mode == Mode.PlayStation) { viewModel.switchTo(Mode.PlayStation) },
+        Action("Turn off", Icons.Power, turnsOff = true) { viewModel.switchTo(Mode.Off) },
         Action("Surprise me", Icons.Shuffle) { unwatched.randomOrNull()?.let { goTo(Page.Movies, it.id) } },
-        Action("Request", Icons.Plus) { goTo(Page.Seerr, null) },
     )
 }
 
@@ -137,7 +137,12 @@ private fun UpNextCard(item: UpNext, artUrl: String, selected: Boolean, onClick:
 }
 
 @Composable
-private fun ActionPill(action: Action, modifier: Modifier) = Pressable(action.run, modifier.height(LocalSpace.current.bar), action.lit) {
+private fun ActionPill(action: Action, modifier: Modifier) =
+    if (action.turnsOff) TurnOff(action.run, modifier) { open -> ActionPill(action, Modifier.fillMaxWidth(), open) }
+    else ActionPill(action, modifier, action.run)
+
+@Composable
+private fun ActionPill(action: Action, modifier: Modifier, onClick: () -> Unit) = Pressable(onClick, modifier.height(LocalSpace.current.bar), action.lit) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Glyph(action.icon, null, 23.dp)
         Label(action.label)

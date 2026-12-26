@@ -1,7 +1,6 @@
 package com.sloan.hestia.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,14 +12,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,6 +42,7 @@ import coil3.compose.AsyncImage
 import com.sloan.hestia.TheaterState
 import com.sloan.hestia.TheaterViewModel
 import com.sloan.hestia.gear.GOOGLE_TV_REMOTE
+import com.sloan.hestia.gear.Lights
 import com.sloan.hestia.gear.Link
 import com.sloan.hestia.gear.MAX_VOLUME
 import com.sloan.hestia.gear.Mode
@@ -62,8 +60,8 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 
-/** The rooms worth a button on every page. */
-private val EVERYDAY_ROOMS = listOf(Room.Theater, Room.Gaming)
+/** The lights worth a button on every page of the theater. The gaming area is in the same basement. */
+private val EVERYDAY_LIGHTS = listOf(Lights.Theater, Lights.Gaming)
 
 internal val TheaterState.mode: Mode?
     get() = when {
@@ -93,22 +91,31 @@ internal fun rememberClock(): String {
     return text
 }
 
-/** The lights, what's playing when [onScreen] is not already filling the page, the mode, and the volume where it fits. */
+/** The room, and in the theater its lights, the volume where it fits, and what's playing unless that fills the page. */
 @Composable
-internal fun TopBar(state: TheaterState, viewModel: TheaterViewModel, onScreen: OnScreen?, openPlaying: () -> Unit) {
+internal fun TopBar(
+    room: Room,
+    goToRoom: (Room) -> Unit,
+    state: TheaterState,
+    viewModel: TheaterViewModel,
+    onScreen: OnScreen?,
+    openPlaying: () -> Unit,
+) {
     val upright = LocalSpace.current == Space.Upright
     BoxWithConstraints {
         val showsClock = maxWidth >= if (onScreen == null) 860.dp else 1_000.dp
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(if (upright) 6.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (showsClock) Heading(rememberClock(), 30.sp, Modifier.padding(start = 8.dp, end = 10.dp), maxLines = 1)
-                EVERYDAY_ROOMS.forEach { room ->
-                    val on = state.entities[room.light]?.state == "on"
-                    Lamp(room.name, on) { viewModel.press(setLight(room.light, !on)) }
+                if (room == Room.Theater) {
+                    EVERYDAY_LIGHTS.forEach { lights ->
+                        val on = state.entities[lights.id]?.state == "on"
+                        Lamp(lights.name, on) { viewModel.press(setLight(lights.id, !on)) }
+                    }
                 }
                 Box(Modifier.weight(1f)) { if (onScreen != null && !upright) PlayingPill(onScreen, openPlaying) }
-                ModeMenu(state.mode, viewModel::switchTo)
-                if (!upright) VolumePill(state, viewModel)
+                RoomMenu(room, goToRoom)
+                if (!upright && room == Room.Theater) VolumePill(state, viewModel)
             }
             if (onScreen != null && upright) PlayingPill(onScreen, openPlaying, Modifier.fillMaxWidth())
         }
@@ -123,9 +130,8 @@ private fun Lamp(name: String, on: Boolean, onClick: () -> Unit) = Pressable(
     role = Role.Switch,
     label = if (on) "Turn off" else "Turn on",
 ) {
-    Row(Modifier.padding(start = 16.dp, end = 20.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-        val bulb = Modifier.size(18.dp).clip(CircleShape)
-        Box(if (on) bulb.background(Hearth.Cream) else bulb.border(3.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
+    Row(Modifier.padding(start = 12.dp, end = 16.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        Glyph(Icons.Bulb, null, 22.dp)
         Label(name)
     }
 }
@@ -151,33 +157,40 @@ private fun PlayingPill(onScreen: OnScreen, onClick: () -> Unit, modifier: Modif
         }
     }
 
-private val Mode?.label
-    get() = when (this) {
-        Mode.Movie -> "Movie"
-        Mode.PlayStation -> "PlayStation"
-        Mode.Off -> "Off"
-        null -> "Theater"
-    }
-
-/** Shows what the theater is doing. Changing it takes two taps, because it happens once a night. */
+/** Which room this device is in. The rest of the app follows it. */
 @Composable
-private fun ModeMenu(current: Mode?, onSelect: (Mode) -> Unit) {
+internal fun RoomMenu(current: Room, onSelect: (Room) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        Pressable({ open = true }, Modifier.height(LocalSpace.current.bar), role = Role.DropdownList, label = "Change mode") {
-            Row(Modifier.padding(start = 20.dp, end = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                Label(current.label)
+        Pressable({ open = true }, Modifier.height(LocalSpace.current.bar), role = Role.DropdownList, label = "Change room") {
+            Row(Modifier.padding(start = 16.dp, end = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                if (LocalSpace.current != Space.Upright) Glyph(Icons.Door, null, 22.dp)
+                Label(current.name)
                 Glyph(Icons.Down, null, 20.dp)
             }
         }
         Menu(open, { open = false }) {
-            listOf(Mode.Movie to "Movie", Mode.PlayStation to "PlayStation", Mode.Off to "Turn everything off")
-                .forEach { (mode, label) ->
-                    MenuChoice(label, selected = mode == current) {
-                        open = false
-                        onSelect(mode)
-                    }
+            Room.entries.forEach { room ->
+                MenuChoice(room.name, selected = room == current) {
+                    open = false
+                    onSelect(room)
                 }
+            }
+        }
+    }
+}
+
+/** Turning the theater off takes two taps, because it happens once a night. [button] opens the menu with the second. */
+@Composable
+internal fun TurnOff(turnOff: () -> Unit, modifier: Modifier = Modifier, button: @Composable (open: () -> Unit) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        button { open = true }
+        Menu(open, { open = false }) {
+            MenuChoice("Turn everything off", selected = false) {
+                open = false
+                turnOff()
+            }
         }
     }
 }
@@ -240,14 +253,14 @@ private val Page.icon: ImageVector
         Page.Playing -> Icons.Play
     }
 
-/** Every page but the one that opens by itself. */
+/** The [pages] this room has. */
 @Composable
-internal fun Dock(current: Page, goTo: (Page) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+internal fun Dock(pages: List<Page>, current: Page, goTo: (Page) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
     val beside = maxWidth >= 860.dp
     Row(
         Modifier.fillMaxWidth().height(LocalSpace.current.bar + 12.dp).clip(CircleShape).background(Hearth.Well).padding(6.dp),
     ) {
-        (Page.entries - Page.Playing).forEach { page ->
+        pages.forEach { page ->
             Pressable(
                 { goTo(page) },
                 Modifier.weight(1f).fillMaxHeight().semantics { selected = page == current },

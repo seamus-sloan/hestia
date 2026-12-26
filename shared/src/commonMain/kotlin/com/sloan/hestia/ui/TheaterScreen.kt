@@ -35,7 +35,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sloan.hestia.TheaterState
 import com.sloan.hestia.TheaterViewModel
 import com.sloan.hestia.gear.MAX_VOLUME
+import com.sloan.hestia.gear.Mode
 import com.sloan.hestia.gear.RECEIVER
+import com.sloan.hestia.gear.Room
 import com.sloan.hestia.gear.YouTube
 import com.sloan.hestia.library.Shelf
 import com.sloan.hestia.youtube.Video
@@ -46,6 +48,9 @@ import kotlinx.coroutines.delay
 private val SLEEP_AFTER = 5.minutes
 
 internal enum class Page { Home, Movies, Shows, Anime, YouTube, Seerr, Remote, Lights, Playing }
+
+/** What this room's dock holds: every page but the one that opens by itself, or only the lights where there is nothing else. */
+private val Room.pages get() = if (this == Room.Theater) Page.entries - Page.Playing else listOf(Page.Lights)
 
 /** How much room the screen gives: a phone held upright, one on its side, or a tablet. */
 internal enum class Space(val margin: Dp, val gap: Dp, val bar: Dp) {
@@ -67,21 +72,26 @@ internal class SignInAgain(val homeAssistant: () -> Unit, val jellyfin: () -> Un
 
 internal val TheaterState.volume: Int get() = ((entities[RECEIVER]?.number("volume_level") ?: 0.0) * 100).roundToInt()
 
-/** The whole theater on one screen. [requests] fills the Seerr page, and [youTube] its own with what to do on play. */
+/** How bright the lights of [room] are, from 0 to 1. The fire follows it where there is no volume. */
+private fun TheaterState.brightnessIn(room: Room) = room.lights.map { entities[it.id].brightness() }.average().toFloat() / 100
+
+/** The whole of a [room] on one screen. [requests] fills the Seerr page, and [youTube] its own with what to do on play. */
 @Composable
 internal fun TheaterScreen(
+    room: Room,
+    goToRoom: (Room) -> Unit,
     viewModel: TheaterViewModel,
     signIn: SignInAgain,
     requests: @Composable () -> Unit,
     youTube: @Composable (onPlay: (Video) -> Unit) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var page by rememberSaveable { mutableStateOf(Page.Home) }
-    var openTitle by rememberSaveable { mutableStateOf<String?>(null) }
-    var wasShowing by rememberSaveable { mutableStateOf(false) }
+    var page by rememberSaveable(room) { mutableStateOf(room.pages.first()) }
+    var openTitle by rememberSaveable(room) { mutableStateOf<String?>(null) }
+    var wasShowing by rememberSaveable(room) { mutableStateOf(false) }
     var touches by remember { mutableIntStateOf(0) }
     var asleep by remember { mutableStateOf(false) }
-    val onScreen = state.onScreen(viewModel)
+    val onScreen = state.onScreen(viewModel).takeIf { room == Room.Theater }
     val showing = onScreen != null
 
     fun goTo(next: Page, title: String? = null) {
@@ -89,7 +99,7 @@ internal fun TheaterScreen(
         openTitle = title
     }
 
-    LaunchedEffect(showing) {
+    LaunchedEffect(room, showing) {
         if (showing && !wasShowing) page = Page.Playing
         if (!showing && page == Page.Playing) page = Page.Home
         wasShowing = showing
@@ -110,8 +120,8 @@ internal fun TheaterScreen(
         },
     ) {
         CompositionLocalProvider(LocalSpace provides spaceFor(maxWidth, maxHeight)) {
-            Glow(state.volume.coerceAtMost(MAX_VOLUME) / MAX_VOLUME.toFloat(), banked = asleep || page == Page.Playing)
-            Frame(state, viewModel, page, onScreen, ::goTo, signIn) {
+            Glow(if (room == Room.Theater) state.volume.coerceAtMost(MAX_VOLUME) / MAX_VOLUME.toFloat() else state.brightnessIn(room), banked = asleep || page == Page.Playing)
+            Frame(room, goToRoom, state, viewModel, page, onScreen, ::goTo, signIn) {
                 when (it) {
                     Page.Home -> HomePage(state, viewModel, ::goTo)
                     Page.Movies, Page.Shows, Page.Anime -> {
@@ -120,8 +130,8 @@ internal fun TheaterScreen(
                     }
                     Page.YouTube -> youTube(viewModel::play)
                     Page.Seerr -> requests()
-                    Page.Remote -> RemotePage(viewModel::press)
-                    Page.Lights -> LightsPage(state.entities, viewModel::turnDial, viewModel::press)
+                    Page.Remote -> RemotePage(viewModel::press) { viewModel.switchTo(Mode.Off) }
+                    Page.Lights -> LightsPage(room.lights, state.entities, viewModel::turnDial, viewModel::press)
                     Page.Playing -> onScreen?.let { MantelPage(it, state.entities, viewModel) }
                 }
             }
@@ -137,6 +147,8 @@ internal fun TheaterScreen(
 /** What stays around every page: the bar above, the dock below, and whatever needs saying in between. */
 @Composable
 private fun Frame(
+    room: Room,
+    goToRoom: (Room) -> Unit,
     state: TheaterState,
     viewModel: TheaterViewModel,
     page: Page,
@@ -151,13 +163,13 @@ private fun Frame(
         Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = space.margin, vertical = space.gap),
         Arrangement.spacedBy(space.gap),
     ) {
-        if (!typing || space != Space.Sideways) TopBar(state, viewModel, onScreen.takeIf { page != Page.Playing }) { goTo(Page.Playing) }
+        if (!typing || space != Space.Sideways) TopBar(room, goToRoom, state, viewModel, onScreen.takeIf { page != Page.Playing }) { goTo(Page.Playing) }
         Status(state, viewModel::dismissProblem, signIn)
         Crossfade(page, Modifier.weight(1f), tween(180), label = "page", content = content)
-        if (state.youTube is YouTube.WhoIsWatching) WhoIsWatching(viewModel::press)
-        if (!typing) {
+        if (room == Room.Theater && state.youTube is YouTube.WhoIsWatching) WhoIsWatching(viewModel::press)
+        if (!typing && room.pages.size > 1) {
             if (space == Space.Upright) VolumePill(state, viewModel, Modifier.fillMaxWidth())
-            Dock(page) { goTo(it) }
+            Dock(room.pages, page) { goTo(it) }
         }
     }
 }

@@ -45,14 +45,17 @@ private val Apps = listOf(
 
 /** The projector's own remote: a pad with keys either side of it, or under it on a phone held upright. */
 @Composable
-internal fun RemotePage(press: (ServiceCall) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
+internal fun RemotePage(press: (ServiceCall) -> Unit, turnOff: () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
     val room = DpSize(maxWidth, maxHeight)
     val gap = LocalSpace.current.gap
     if (LocalSpace.current == Space.Upright) {
         Column(verticalArrangement = Arrangement.spacedBy(gap * 2), horizontalAlignment = Alignment.CenterHorizontally) {
             Pad(press, min(room.width - 32.dp, room.height - 208.dp).coerceIn(200.dp, PAD_SIZE))
             listOf(Moves, Apps).forEach { keys ->
-                Row(Modifier.fillMaxWidth().height(84.dp), Arrangement.spacedBy(gap)) { keys.forEach { KeyBlock(it, press, Modifier.weight(1f)) } }
+                Row(Modifier.fillMaxWidth().height(84.dp), Arrangement.spacedBy(gap)) {
+                    keys.forEach { KeyBlock(it, press, Modifier.weight(1f)) }
+                    if (keys == Apps) OffBlock(turnOff, Modifier.weight(1f))
+                }
             }
         }
     } else {
@@ -64,18 +67,28 @@ internal fun RemotePage(press: (ServiceCall) -> Unit) = BoxWithConstraints(Modif
         ) {
             listOf(Moves, null, Apps).forEach { keys ->
                 if (keys == null) Pad(press, pad)
-                else Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(gap)) { keys.forEach { KeyBlock(it, press, Modifier.weight(1f)) } }
+                else Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(gap)) {
+                    keys.forEach { KeyBlock(it, press, Modifier.weight(1f)) }
+                    if (keys == Apps) OffBlock(turnOff, Modifier.weight(1f))
+                }
             }
         }
     }
 }
 
 @Composable
-private fun KeyBlock(key: RemoteKey, press: (ServiceCall) -> Unit, modifier: Modifier) =
-    Pressable({ press(key.call) }, modifier.fillMaxSize(), shape = RoundedCornerShape(28.dp)) {
+private fun KeyBlock(key: RemoteKey, press: (ServiceCall) -> Unit, modifier: Modifier) = Block(key.label, key.icon, modifier) { press(key.call) }
+
+@Composable
+private fun OffBlock(turnOff: () -> Unit, modifier: Modifier) =
+    TurnOff(turnOff, modifier) { open -> Block("Turn off", Icons.Power, Modifier, open) }
+
+@Composable
+private fun Block(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) =
+    Pressable(onClick, modifier.fillMaxSize(), shape = RoundedCornerShape(28.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Glyph(key.icon, null, 28.dp)
-            Label(key.label)
+            Glyph(icon, null, 28.dp)
+            Label(label)
         }
     }
 

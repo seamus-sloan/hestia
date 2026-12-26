@@ -99,6 +99,6 @@ private fun DrawScope.tongue(index: Int, seconds: Float, loud: Float, hearth: Of
 
 private fun DrawScope.glow(center: Offset, radius: Float, vararg stops: Pair<Float, Color>) = drawRect(
     Brush.radialGradient(*stops, center = center, radius = radius),
-    topLeft = Offset(0f, center.y - size.height * 2),
+    topLeft = Offset(0f, -size.height),
     size = Size(size.width, size.height * 3),
 )

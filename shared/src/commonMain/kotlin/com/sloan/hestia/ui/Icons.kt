@@ -20,6 +20,7 @@ internal object Icons {
     )
     val Check = icon("M5,12l5,5 9,-10")
     val Clap = icon("M4,9h16v11H4zM4,9l2,-4 14,-1 -1,4M10,5l-2,4M15,4.5l-2,4.5")
+    val Door = icon("M6,21v-17h12v17M3,21h18M14.5,12.5h0.01")
     val Down = icon("M6,9l6,6 6,-6")
     val Gamepad = icon(
         "M7,8h10a4,4 0 0 1 4,4l0.5,4a2,2 0 0 1 -3.6,1.3l-1.4,-2.3h-9l-1.4,2.3a2,2 0 0 1 -3.6,-1.3l0.5,-4a4,4 0 0 1 4,-4z" +

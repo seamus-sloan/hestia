@@ -45,6 +45,8 @@ fun HestiaApp(store: CredentialStore) = TheaterTheme {
                 keep { copy(jellyfinToken = it) }
             }
             else -> TheaterScreen(
+                room = credentials.room,
+                goToRoom = { keep { copy(room = it) } },
                 viewModel = viewModel(key = "$homeToken$jellyfinToken".hashCode().toString()) {
                     TheaterViewModel(Services(http, homeToken, jellyfinToken))
                 },

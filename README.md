@@ -6,8 +6,9 @@ Runs a home theater from a tablet or phone: the projector, the receiver, the lig
 - **Movies, Shows and Anime:** your Jellyfin libraries as a wall of posters, played on the projector.
 - **YouTube:** new videos from your subscriptions, and search.
 - **Seerr:** request what the library doesn't have yet.
-- **Remote and Lights:** the projector's remote, and each room's brightness and scenes.
+- **Remote and Lights:** the projector's remote, and the brightness and scenes of the lights.
 - **Playing:** opens by itself, as a fire that burns higher with the volume.
+- **Other rooms:** pick the room at the top, and the app shows what that room has. So far the gaming area and the office have lights.
 
 ## What it needs
 

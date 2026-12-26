@@ -1,5 +1,6 @@
 package com.sloan.hestia
 
+import com.sloan.hestia.gear.Room
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 
@@ -26,6 +27,19 @@ class CredentialStoreTest : DescribeSpec({
         it("reads credentials that hold fields it doesn't know") {
             storeHolding("""{"homeAssistantToken":"ha","homeAssistantUrl":"http://ha"}""").load() shouldBe
                 Credentials(homeAssistantToken = "ha")
+        }
+
+        it("remembers the room") {
+            val store = storeHolding(null)
+
+            store.save(Credentials(room = Room.Office))
+
+            store.load().room shouldBe Room.Office
+        }
+
+        it("falls back to the theater from a room that is gone") {
+            storeHolding("""{"homeAssistantToken":"ha","room":"Attic"}""").load() shouldBe
+                Credentials(homeAssistantToken = "ha", room = Room.Theater)
         }
     }
 })

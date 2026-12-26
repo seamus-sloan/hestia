@@ -158,10 +158,10 @@ class TheaterTest : DescribeSpec({
 
         it("turns off the rest when one device fails") {
             runTest {
-                val (projectorOff, receiverOff, lightsOff) = callsFor(Mode.Off)
-                val fake = FakeTheater(failOn = projectorOff)
+                val calls = callsFor(Mode.Off)
+                val fake = FakeTheater(failOn = calls.first())
                 shouldThrow<GearException> { theater(fake).switchTo(Mode.Off) }
-                fake.calls shouldBe listOf(receiverOff, lightsOff)
+                fake.calls shouldBe calls.drop(1)
             }
         }
     }

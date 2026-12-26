@@ -189,7 +189,7 @@ Three sizes of room, chosen by the space the window has and never by the kind of
 | Sideways | shorter than 520dp | 14dp | 8dp | 48dp |
 | Roomy | everything else | 40dp | 16dp | 56dp |
 
-- **The frame never changes.** A bar on top holds the room switches, what's playing, the mode and the volume. A dock at the bottom holds the pages. Only the middle crossfades.
+- **The frame never changes.** A bar on top holds the light switches, what's playing, the room and the volume. A dock at the bottom holds the pages, in rooms with more than one. Only the middle crossfades.
 - **Upright** moves the volume above the dock, where a thumb reaches it, and stacks what sits side by side elsewhere.
 - **The dock** puts names beside its icons from 860dp, and under them below that.
 - **Posters** fill the width in columns of at least 165dp when Roomy and 108dp otherwise.
@@ -227,14 +227,15 @@ Calm until they matter.
 ### Cards / Containers
 - **Posters** are 2:3 and show their title until the picture arrives. A badge is a Solid Well pill along the bottom.
 - **Up next cards** are 16:9, with progress as a 6dp Highlight line along the bottom and a 4dp Highlight border when picked.
-- **Rooms and series** sit in a Well. Containers have no borders.
+- **Lights and series** sit in a Well. Containers have no borders.
 
 ### Inputs / Fields
 - **Style:** a 48dp Well with the hint in Apricot inside it and an Ember cursor.
 
 ### Navigation
 - **The dock:** one Well with eight equal tabs. The current one is lit, and the others have no background.
-- **Room switches:** the whole pill lights up with the room.
+- **Light switches:** the whole pill, marked with a bulb, lights up with the lights.
+- **The room menu:** a pill marked with a door, which the phone held upright leaves out.
 - **Menus:** Solid Well, with 56dp rows.
 
 ### Dials
@@ -243,7 +244,7 @@ Calm until they matter.
 - Dragging moves a dial from where it is. Touching a spot never jumps to it.
 
 ### The Glow
-The fire behind every page (`Glow.kt`). Its height follows the volume, a ring of light spreads through it when the volume changes, and it darkens while something plays or the app sleeps.
+The fire behind every page (`Glow.kt`). Its height follows the volume, or the lights in a room without any, and a ring of light spreads through it when that changes. It darkens while something plays or the app sleeps.
 
 ### The Mantel
 The Playing page (`MantelPage.kt`, `Fire.kt`). The flames follow the volume and sink to embers when paused. The mantel's edge shows how far in the film is, and dragging along it seeks. The outer candles switch the Theater and Gaming lights.

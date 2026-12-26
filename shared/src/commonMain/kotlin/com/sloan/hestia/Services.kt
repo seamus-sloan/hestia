@@ -1,6 +1,7 @@
 package com.sloan.hestia
 
 import com.sloan.hestia.gear.HomeAssistantClient
+import com.sloan.hestia.gear.Room
 import com.sloan.hestia.library.JellyfinClient
 import com.sloan.hestia.youtube.Person
 import io.ktor.client.HttpClient
@@ -11,18 +12,22 @@ const val HOME_ASSISTANT = Env.HOME_ASSISTANT_URL
 const val JELLYFIN = Env.JELLYFIN_URL
 const val SEERR = Env.SEERR_URL
 
-/** What this device signs in with. Null means it hasn't yet. */
+/** What this device remembers: what it signs in with, null until it has, and the [room] it is used in. */
 @Serializable
 data class Credentials(
     val homeAssistantToken: String? = null,
     val jellyfinToken: String? = null,
     val seerrCookie: String? = null,
     val youTube: List<Person> = emptyList(),
+    val room: Room = Room.Theater,
 )
 
 /** Keeps [Credentials] in whatever private storage the platform hands it. */
 class CredentialStore(private val read: () -> String?, private val write: (String) -> Unit) {
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
 
     fun load(): Credentials = read()?.let { json.decodeFromString<Credentials>(it) } ?: Credentials()
 

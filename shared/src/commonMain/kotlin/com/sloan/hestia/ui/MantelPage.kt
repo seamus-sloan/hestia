@@ -48,7 +48,7 @@ import com.sloan.hestia.TheaterViewModel
 import com.sloan.hestia.gear.Entity
 import com.sloan.hestia.gear.MAX_VOLUME
 import com.sloan.hestia.gear.RECEIVER
-import com.sloan.hestia.gear.Room
+import com.sloan.hestia.gear.Lights
 import com.sloan.hestia.gear.setLight
 import com.sloan.hestia.library.NowPlaying
 import kotlin.time.Duration
@@ -131,24 +131,24 @@ private fun Shelfware(onScreen: OnScreen, entities: Map<String, Entity>, viewMod
     val candle = minOf(44.dp, width * 0.09f)
     val picture = minOf(width - candle * 5, height * (16f / 9f) * 0.94f)
     Row(Modifier.width(width).fillMaxHeight(), Arrangement.SpaceBetween, Alignment.Bottom) {
-        RoomCandle(Room.Theater, entities, viewModel, candle, height)
+        LightsCandle(Lights.Theater, entities, viewModel, candle, height)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(candle * 0.4f)) {
             Box(Modifier.width(picture).aspectRatio(16f / 9f).background(Gilt, FrameShape).padding(minOf(12.dp, picture * 0.03f))) {
                 Art(onScreen.artUrl, Modifier.fillMaxSize(), FrameShape)
             }
             onScreen.film?.let { Candle(lit = true, Modifier.size(candle, height * 0.7f), left = 1 - it.progress) }
         }
-        RoomCandle(Room.Gaming, entities, viewModel, candle, height)
+        LightsCandle(Lights.Gaming, entities, viewModel, candle, height)
     }
 }
 
 @Composable
-private fun RoomCandle(room: Room, entities: Map<String, Entity>, viewModel: TheaterViewModel, width: Dp, height: Dp) {
-    val on = entities[room.light]?.state == "on"
+private fun LightsCandle(lights: Lights, entities: Map<String, Entity>, viewModel: TheaterViewModel, width: Dp, height: Dp) {
+    val on = entities[lights.id]?.state == "on"
     Box(
         Modifier.clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Switch, onClickLabel = if (on) "Turn off" else "Turn on") { viewModel.press(setLight(room.light, !on)) }
-            .semantics { contentDescription = "${room.name} lights" }
+            .clickable(role = Role.Switch, onClickLabel = if (on) "Turn off" else "Turn on") { viewModel.press(setLight(lights.id, !on)) }
+            .semantics { contentDescription = "${lights.name} lights" }
             .padding(horizontal = 6.dp),
     ) { Candle(on, Modifier.size(width, minOf(height * 0.42f, 120.dp))) }
 }

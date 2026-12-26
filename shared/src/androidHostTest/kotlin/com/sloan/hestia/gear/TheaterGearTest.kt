@@ -1,5 +1,6 @@
 package com.sloan.hestia.gear
 
+import com.sloan.hestia.Env
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 
@@ -26,6 +27,7 @@ class TheaterGearTest : DescribeSpec({
                 ServiceCall("media_player", "turn_off", PROJECTOR),
                 ServiceCall("media_player", "turn_off", RECEIVER),
                 ServiceCall("light", "turn_off", THEATER_LIGHTS),
+                ServiceCall("light", "turn_off", Env.BAR_LIGHTS),
             )
         }
     }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -34,7 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sloan.hestia.gear.Entity
-import com.sloan.hestia.gear.Room
+import com.sloan.hestia.gear.Lights
 import com.sloan.hestia.gear.Scene
 import com.sloan.hestia.gear.ServiceCall
 import com.sloan.hestia.gear.activateScene
@@ -44,31 +45,42 @@ import kotlin.math.roundToInt
 
 private val WellShape = RoundedCornerShape(30.dp)
 
-/** One row per room: a slim slider on the left and its scenes, large, on the right. */
+/** One row for each of a room's [lights]: a slim slider on the left and its scenes, large, on the right. */
 @Composable
-internal fun LightsPage(entities: Map<String, Entity>, turnDial: (ServiceCall) -> Unit, press: (ServiceCall) -> Unit) {
+internal fun LightsPage(lights: List<Lights>, entities: Map<String, Entity>, turnDial: (ServiceCall) -> Unit, press: (ServiceCall) -> Unit) {
     val space = LocalSpace.current
-    val rooms = Room.entries.map { it to it.scenesIn(entities.keys) }
-    if (space == Space.Roomy) {
+    val groups = lights.map { it to it.scenesIn(entities.keys) }
+    val (only, itsScenes) = groups.singleOrNull() ?: (null to emptyList())
+    if (only != null && itsScenes.isEmpty()) {
+        Box(Modifier.fillMaxSize(), Alignment.Center) {
+            Brightness(only, entities, turnDial, press, Modifier.widthIn(max = 560.dp).fillMaxWidth().height(200.dp).clip(WellShape).background(Hearth.Well).padding(28.dp))
+        }
+    } else if (only != null && space != Space.Roomy) {
+        Column(Modifier.fillMaxSize().clip(WellShape).background(Hearth.Well).padding(14.dp), Arrangement.spacedBy(12.dp)) {
+            BrightnessLine(only, entities, turnDial, press)
+            if (space == Space.Upright) itsScenes.forEach { Scenes(only, listOf(it), entities, press, Modifier.weight(1f)) }
+            else Scenes(only, itsScenes, entities, press, Modifier.weight(1f))
+        }
+    } else if (space == Space.Roomy) {
         Column(Modifier.fillMaxSize(), Arrangement.spacedBy(space.gap)) {
-            rooms.forEach { (room, scenes) ->
-                if (scenes.isEmpty()) BareRoom(room, entities, turnDial, press)
+            groups.forEach { (lights, scenes) ->
+                if (scenes.isEmpty()) BareLights(lights, entities, turnDial, press)
                 else {
                     Row(Modifier.weight(1f).fillMaxWidth().clip(WellShape).background(Hearth.Well).padding(16.dp)) {
-                        Brightness(room, entities, turnDial, press, Modifier.width(300.dp).fillMaxHeight().padding(start = 12.dp, end = 28.dp))
-                        Scenes(room, scenes, entities, press, Modifier.fillMaxHeight())
+                        Brightness(lights, entities, turnDial, press, Modifier.width(300.dp).fillMaxHeight().padding(start = 12.dp, end = 28.dp))
+                        Scenes(lights, scenes, entities, press, Modifier.fillMaxHeight())
                     }
                 }
             }
         }
     } else {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(space.gap)) {
-            rooms.forEach { (room, scenes) ->
-                if (scenes.isEmpty()) BareRoom(room, entities, turnDial, press)
+            groups.forEach { (lights, scenes) ->
+                if (scenes.isEmpty()) BareLights(lights, entities, turnDial, press)
                 else {
                     Column(Modifier.fillMaxWidth().clip(WellShape).background(Hearth.Well).padding(14.dp), Arrangement.spacedBy(8.dp)) {
-                        BrightnessLine(room, entities, turnDial, press)
-                        Scenes(room, scenes, entities, press, Modifier.height(96.dp))
+                        BrightnessLine(lights, entities, turnDial, press)
+                        Scenes(lights, scenes, entities, press, Modifier.height(96.dp))
                     }
                 }
             }
@@ -77,58 +89,58 @@ internal fun LightsPage(entities: Map<String, Entity>, turnDial: (ServiceCall) -
 }
 
 @Composable
-private fun brightnessDial(room: Room, entities: Map<String, Entity>, turnDial: (ServiceCall) -> Unit) =
-    rememberDialState(entities[room.light].brightness(), max = 100) { turnDial(setBrightness(room.light, it)) }
+private fun brightnessDial(lights: Lights, entities: Map<String, Entity>, turnDial: (ServiceCall) -> Unit) =
+    rememberDialState(entities[lights.id].brightness(), max = 100) { turnDial(setBrightness(lights.id, it)) }
 
 private fun level(percent: Int) = if (percent == 0) "Off" else "$percent%"
 
 @Composable
-private fun Brightness(room: Room, entities: Map<String, Entity>, turnDial: (ServiceCall) -> Unit, press: (ServiceCall) -> Unit, modifier: Modifier) {
-    val dial = brightnessDial(room, entities, turnDial)
+private fun Brightness(lights: Lights, entities: Map<String, Entity>, turnDial: (ServiceCall) -> Unit, press: (ServiceCall) -> Unit, modifier: Modifier) {
+    val dial = brightnessDial(lights, entities, turnDial)
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Heading(room.name, 32.sp, maxLines = 1)
+                Heading(lights.name, 32.sp, maxLines = 1)
                 Detail(level(dial.shown), size = 19.sp)
             }
-            PowerButton(room, entities, press)
+            PowerButton(lights, entities, press)
         }
         Spacer(Modifier.weight(1f))
-        Slider("${room.name} lights", dial, max = 100)
+        Slider("${lights.name} lights", dial, max = 100)
     }
 }
 
 @Composable
-private fun BrightnessLine(room: Room, entities: Map<String, Entity>, turnDial: (ServiceCall) -> Unit, press: (ServiceCall) -> Unit) {
-    val dial = brightnessDial(room, entities, turnDial)
+private fun BrightnessLine(lights: Lights, entities: Map<String, Entity>, turnDial: (ServiceCall) -> Unit, press: (ServiceCall) -> Unit) {
+    val dial = brightnessDial(lights, entities, turnDial)
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.width(92.dp).padding(start = 6.dp)) {
-            Heading(room.name, 22.sp, maxLines = 1)
+            Heading(lights.name, 22.sp, maxLines = 1)
             Detail(level(dial.shown), size = 15.sp)
         }
-        Slider("${room.name} lights", dial, max = 100, Modifier.weight(1f))
-        PowerButton(room, entities, press)
+        Slider("${lights.name} lights", dial, max = 100, Modifier.weight(1f))
+        PowerButton(lights, entities, press)
     }
 }
 
-/** A room with no scenes needs only its slider. */
+/** Lights with no scenes need only their slider. */
 @Composable
-private fun BareRoom(room: Room, entities: Map<String, Entity>, turnDial: (ServiceCall) -> Unit, press: (ServiceCall) -> Unit) =
+private fun BareLights(lights: Lights, entities: Map<String, Entity>, turnDial: (ServiceCall) -> Unit, press: (ServiceCall) -> Unit) =
     Box(Modifier.fillMaxWidth().clip(WellShape).background(Hearth.Well).padding(horizontal = 14.dp, vertical = 12.dp)) {
-        BrightnessLine(room, entities, turnDial, press)
+        BrightnessLine(lights, entities, turnDial, press)
     }
 
 @Composable
-private fun PowerButton(room: Room, entities: Map<String, Entity>, press: (ServiceCall) -> Unit) {
-    val on = entities[room.light]?.state == "on"
-    Pressable({ press(setLight(room.light, !on)) }, Modifier.size(54.dp), lit = on, rest = Hearth.Raised) {
-        Glyph(Icons.Power, if (on) "Turn off ${room.name} lights" else "Turn on ${room.name} lights")
+private fun PowerButton(lights: Lights, entities: Map<String, Entity>, press: (ServiceCall) -> Unit) {
+    val on = entities[lights.id]?.state == "on"
+    Pressable({ press(setLight(lights.id, !on)) }, Modifier.size(54.dp), lit = on, rest = Hearth.Raised) {
+        Glyph(Icons.Power, if (on) "Turn off ${lights.name} lights" else "Turn on ${lights.name} lights")
     }
 }
 
 @Composable
-private fun Scenes(room: Room, scenes: List<Scene>, entities: Map<String, Entity>, press: (ServiceCall) -> Unit, modifier: Modifier) {
-    val current = room.sceneOn(entities)
+private fun Scenes(lights: Lights, scenes: List<Scene>, entities: Map<String, Entity>, press: (ServiceCall) -> Unit, modifier: Modifier) {
+    val current = lights.sceneOn(entities)
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
         scenes.forEach { scene ->
             SceneButton(scene, entities[scene.entityId].percent(), scene == current, Modifier.weight(1f).fillMaxHeight()) {
@@ -165,4 +177,4 @@ private fun SceneButton(scene: Scene, brightness: Int?, selected: Boolean, modif
 
 private fun Entity?.percent(): Int? = this?.number("brightness")?.let { (it / 255 * 100).roundToInt() }
 
-private fun Entity?.brightness(): Int = if (this?.state != "on") 0 else percent() ?: 0
+internal fun Entity?.brightness(): Int = if (this?.state != "on") 0 else percent() ?: 0

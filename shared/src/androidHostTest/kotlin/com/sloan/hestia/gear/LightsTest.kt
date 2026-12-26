@@ -6,7 +6,7 @@ import io.kotest.matchers.shouldBe
 import kotlin.time.Instant
 import kotlinx.serialization.json.JsonObject
 
-class RoomTest : DescribeSpec({
+class LightsTest : DescribeSpec({
     val scenes = listOf(
         "${Env.GAMING_SCENES}rainbow_cycle",
         "${Env.GAMING_HUE_SCENES}gaming",
@@ -19,7 +19,7 @@ class RoomTest : DescribeSpec({
 
     describe("scenesIn") {
         it("returns the gaming scenes from both Hue and Home Assistant") {
-            Room.Gaming.scenesIn(scenes) shouldBe listOf(
+            Lights.Gaming.scenesIn(scenes) shouldBe listOf(
                 Scene("${Env.GAMING_HUE_SCENES}gaming", "Gaming"),
                 Scene("${Env.GAMING_HUE_SCENES}nighttime", "Nighttime"),
                 Scene("${Env.GAMING_SCENES}rainbow_cycle", "Rainbow cycle"),
@@ -27,10 +27,17 @@ class RoomTest : DescribeSpec({
         }
 
         it("lists a scene once when Home Assistant and Hue both have it") {
-            Room.Theater.scenesIn(scenes) shouldBe listOf(
+            Lights.Theater.scenesIn(scenes) shouldBe listOf(
                 Scene("${Env.THEATER_HUE_SCENES}ayo", "Ayo"),
                 Scene("${Env.THEATER_SCENES}eating", "Eating"),
             )
+        }
+    }
+
+    describe("scenesIn without Hue scenes") {
+        it("returns only the scenes made in Home Assistant") {
+            Lights.Office.scenesIn(scenes + "${Env.OFFICE_SCENES}late_night") shouldBe
+                listOf(Scene("${Env.OFFICE_SCENES}late_night", "Late night"))
         }
     }
 
@@ -43,20 +50,20 @@ class RoomTest : DescribeSpec({
         )
 
         it("returns the scene picked last") {
-            Room.Theater.sceneOn(picked + (THEATER_LIGHTS to entity("on", "2026-12-25T21:00:02+00:00")))?.label shouldBe "Eating"
+            Lights.Theater.sceneOn(picked + (THEATER_LIGHTS to entity("on", "2026-12-25T21:00:02+00:00")))?.label shouldBe "Eating"
         }
 
         it("returns nothing while the lights are off") {
-            Room.Theater.sceneOn(picked + (THEATER_LIGHTS to entity("off", "2026-12-25T21:00:02+00:00"))) shouldBe null
+            Lights.Theater.sceneOn(picked + (THEATER_LIGHTS to entity("off", "2026-12-25T21:00:02+00:00"))) shouldBe null
         }
 
         it("returns nothing when the lights were switched on after the scene") {
-            Room.Theater.sceneOn(picked + (THEATER_LIGHTS to entity("on", "2026-12-25T22:00:00+00:00"))) shouldBe null
+            Lights.Theater.sceneOn(picked + (THEATER_LIGHTS to entity("on", "2026-12-25T22:00:00+00:00"))) shouldBe null
         }
 
         it("ignores a scene that was never used") {
             val unused = mapOf("${Env.THEATER_SCENES}eating" to entity("unknown"), THEATER_LIGHTS to entity("on", "2026-12-25T22:00:00+00:00"))
-            Room.Theater.sceneOn(unused) shouldBe null
+            Lights.Theater.sceneOn(unused) shouldBe null
         }
     }
 })

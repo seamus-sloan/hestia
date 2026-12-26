@@ -30,8 +30,7 @@ fun callsFor(mode: Mode): List<ServiceCall> = when (mode) {
     Mode.Off -> listOf(
         ServiceCall("media_player", "turn_off", PROJECTOR),
         ServiceCall("media_player", "turn_off", RECEIVER),
-        ServiceCall("light", "turn_off", THEATER_LIGHTS),
-    )
+    ) + Room.Theater.lights.map { setLight(it.id, on = false) }
 }
 
 private fun watch(receiverSource: String, projectorSource: String) = listOf(
