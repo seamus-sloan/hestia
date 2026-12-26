@@ -1,28 +1,43 @@
 # Hestia
 
-Runs a home theater from a tablet or phone: projector, receiver, lights, and picking something from Jellyfin to play on the big screen. One Kotlin codebase for Android, iPhone and iPad.
+Runs a home theater from a tablet or phone: the projector, the receiver, the lights, and picking something to play on the big screen. It talks straight to your own Home Assistant and Jellyfin, with one Kotlin codebase for Android, iPhone and iPad.
 
-- `shared/` is the app itself: every screen, and the clients for Home Assistant, Jellyfin and Seerr.
-- `app/` wraps it for Android and `ios/` for iPhone and iPad.
-- `opener/` is a tiny app for the projector. Google TV's remote protocol can't open Jellyfin itself, so this opens it when asked for `theater://jellyfin`.
+- **Home:** carry on with what you were watching, or let it surprise you.
+- **Movies, Shows and Anime:** your Jellyfin libraries as a wall of posters, played on the projector.
+- **YouTube:** new videos from your subscriptions, and search.
+- **Seerr:** request what the library doesn't have yet.
+- **Remote and Lights:** the projector's remote, and each room's brightness and scenes.
+- **Playing:** opens by itself, as a fire that burns higher with the volume.
 
-## Your own home
+## What it needs
 
-The servers, Home Assistant entities and Google client are built in from `.env`, which is never committed. `.env.example` explains each one.
+- [Home Assistant](https://www.home-assistant.io), with a projector that runs Google TV and an AV receiver. The projector needs its own integration plus Android TV Remote and Google Cast, and a Wake on LAN button.
+- [Jellyfin](https://jellyfin.org), with libraries named Movies, Shows and Anime, and its Android TV app on the projector.
+- [Seerr](https://github.com/seerr-team/seerr), for requests.
+
+A few names from the first home it was built for are still in the code: the inputs `TV Audio`, `PlayStation 5`, `Home` and `HDMI 3`, the volume limit in `gear/TheaterGear.kt`, and the rooms in `gear/Room.kt`.
+
+## Setting it up
+
+Your servers, Home Assistant entities and Google client are built in from `.env`, which is never committed. `.env.example` explains each one.
 
 ```bash
 cp .env.example .env    # then fill it in
 ```
 
-## Android
+### Android
+
+Needs JDK 21 and the Android SDK.
 
 ```bash
 echo "sdk.dir=$HOME/Android/Sdk" > local.properties
-./gradlew :app:installDebug             # install on the connected device
-scripts/provision.sh                    # optional: sign in from this computer instead of on the device
+./gradlew :app:installDebug             # the tablet or phone
+./gradlew :opener:installDebug          # the projector
 ```
 
-## iPhone and iPad
+On Linux, `scripts/provision.sh` can sign a connected tablet in from the computer instead of on the device.
+
+### iPhone and iPad
 
 On a Mac with Xcode 27:
 
@@ -36,13 +51,30 @@ scripts/ios.sh                   # build and install on the connected device, af
 
 The simulator only reaches the servers once macOS allows it under System Settings > Privacy & Security > Local Network.
 
-On Linux, `./gradlew :shared:compileKotlinIosArm64` still catches code that won't compile for iOS.
+### Signing in
 
-## Tests
+- **Home Assistant:** paste a long-lived access token, once.
+- **Jellyfin:** approve the code the app shows, under Quick Connect.
+- **Seerr:** nothing to do. The app approves Seerr's own Quick Connect code with its Jellyfin sign-in.
+- **YouTube:** optional. Create an OAuth client for "TVs and Limited Input devices" in a Google Cloud project, put it in `.env`, and rebuild. Google asks for a public home page and privacy policy, which are the two pages in `site/`.
+
+## Working on it
+
+| Folder | What's in it |
+|---|---|
+| `shared/` | the app itself: every screen, and the clients for each server |
+| `app/`, `ios/` | the wrappers for Android, and for iPhone and iPad |
+| `opener/` | a tiny app for the projector. Google TV's remote protocol can't open Jellyfin itself, so this opens it when asked for `theater://jellyfin` |
+| `site/` | the pages Google asks for |
+
+[PRODUCT.md](PRODUCT.md) says who Hestia is for and what it must keep doing. [DESIGN.md](DESIGN.md) describes how it looks.
+
+### Tests
 
 ```bash
 ./gradlew :shared:verifyRoborazziAndroidHostTest   # everything, as CI runs it
 ./gradlew :shared:recordRoborazziAndroidHostTest   # record new screenshots after changing a screen on purpose
+./gradlew :shared:compileKotlinIosArm64            # catches code that won't compile for iOS, on Linux too
 ```
 
 They live in `shared/src/androidHostTest` and need no device:
@@ -52,7 +84,7 @@ They live in `shared/src/androidHostTest` and need no device:
 - **Screenshot:** `ScreenshotTest` compares screens at phone and tablet size with the pictures in `screenshots/`.
 - **Integration:** `TheaterIntegrationTest` runs the real clients against `FakeServers`, a local server that plays Home Assistant and Jellyfin.
 
-## TestFlight
+### TestFlight
 
 The TestFlight workflow builds, signs and uploads the iPhone and iPad app when started from the Actions tab. Before its first run:
 
@@ -69,12 +101,4 @@ The TestFlight workflow builds, signs and uploads the iPhone and iPad app when s
 
 The build number comes from the run. The version is `MARKETING_VERSION` in `ios/project.yml`.
 
-## Signing in
-
-The app asks once for a Home Assistant long-lived access token, then shows a code to approve in Jellyfin under Quick Connect. Both last until someone revokes them, or ten years for Home Assistant. Seerr signs itself in: the app approves Seerr's own Quick Connect code with its Jellyfin sign-in, and does it again whenever the session ends.
-
-The YouTube tab needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env` when the app is built. Create them in a Google Cloud project, under Google Auth Platform > Clients.
-
-## Renaming
-
-The name appears in `app_name` (`app/src/main/res/values/strings.xml`), `rootProject.name` (`settings.gradle.kts`), `HestiaApp`, the device name in `SignIn.kt`, `ios/`, the scripts, this file and the GitHub repository. The package and bundle id `com.sloan.hestia` carry it too, but stay as they are: changing them makes every device treat the app as a new one.
+The package and bundle id `com.sloan.hestia` must never change: every device would treat the app as a new one.

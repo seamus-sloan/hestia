@@ -1,0 +1,71 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+<!-- Drawn from the code and the owner's earlier roadmap, not from an interview. -->
+
+## Platform
+
+adaptive
+
+One Compose Multiplatform interface for Android, iPhone and iPad. It looks the same on all of them and adapts to the room the screen gives, not to the operating system.
+
+## Users
+
+One household, in its own home theater. The main device is a tablet that stays in the theater, shared by everyone and used in a dim room, often from a seat and at a glance. The same app runs on each person's phone, upright or on its side. Whoever holds it wants to get something playing, or change the sound or the lights, without finding four remotes.
+
+## Product Purpose
+
+Hestia runs the whole theater from one place: it wakes the projector, sets the receiver, starts the film, and handles the volume and the lights while it plays. It works when an evening needs no other remote and nobody has to know which device does what.
+
+## Positioning
+
+- **The evening is the unit, not the device.** Picking a film wakes the projector, switches every input and starts it. No screen is about a single box.
+- **It talks straight to the home's own servers.** There is no Hestia account and no Hestia server.
+
+## Operating Context
+
+- **Home Assistant** controls the projector, receiver and lights, and reports their state live.
+- **Jellyfin** holds the library and plays on the projector. Its libraries are Movies, Shows and Anime.
+- **Seerr** takes requests for what the library lacks, signed in through Jellyfin.
+- **YouTube** plays in the projector's own app, from each person's subscriptions.
+- **The `opener/` app** on the projector starts Jellyfin, because the remote protocol can't.
+- One home's servers and entities are built in from `.env`.
+
+## Capabilities and Constraints
+
+- **Pages:** Home, Movies, Shows, Anime, YouTube, Seerr, Remote and Lights, plus Playing, which opens by itself when something starts.
+- **Modes:** Movie, PlayStation and Off. Changing mode takes two taps, because it happens once a night.
+- **Rooms:** Theater, Gaming and Bar, each with brightness and scenes. The first two have a switch at the top of every page.
+- **The volume has a ceiling** (`MAX_VOLUME`), whatever the finger does.
+- **A finger wins over the device for two seconds,** so a dial never jumps back while the receiver catches up.
+- **After five minutes without a touch,** the app shows a sleep screen that keeps moving so nothing burns in.
+- **YouTube** allows 100 searches a day, has no home feed, Watch Later or history, and counts a video for the profile picked on the projector.
+- **PlayStation** is only an input. The app can't launch games or show what is being played.
+- **Undecided:** a kiosk mode for the tablet, music, and richer PlayStation support.
+
+## Brand Commitments
+
+- The name is **Hestia**, after the Greek goddess of the hearth. The fire is the identity.
+- The voice is plain and short, and speaks to someone about to watch a film: "Surprise me", "Who's watching?", "Nothing here yet". Errors say what happened and what to do next.
+- People see names like Movie, Theater and Captions, never entity ids, protocols or device models.
+
+## Evidence on Hand
+
+- Recorded screenshots of the first sign-in screen: `shared/src/androidHostTest/screenshots/`.
+- The public pages Google requires: `site/`. They must stay public and never describe the home network.
+- No users outside the household, testimonials, reviews or benchmarks exist. Don't invent any.
+
+## Product Principles
+
+- **One tap for what happens every night,** two for what happens once.
+- **Show the real state.** What is lit, playing or loud comes from the device, not from what was last pressed.
+- **The film comes first.** While something plays, the app steps back and leaves only what someone might reach for.
+- **Nothing sudden.** A stray touch never jumps the volume, and nothing flashes in a dark room.
+- **Nothing about the home leaves it.** Addresses, entity ids and keys stay in `.env`.
+
+## Accessibility & Inclusion
+
+- Every control has a name, a role and a state for screen readers, and dials can be set without dragging.
+- The animated fire stands still when the device turns animations off.
+- No formal standard has been chosen.
