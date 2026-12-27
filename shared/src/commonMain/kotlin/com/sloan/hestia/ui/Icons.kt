@@ -23,6 +23,7 @@ internal object Icons {
     val Door = icon("M6,21v-17h12v17M3,21h18M14.5,12.5h0.01")
     val Down = icon("M6,9l6,6 6,-6")
     val Forward = icon("M20,5v5h-5M19.5,10a8,8 0 1 0 0.3,4")
+    val Frame = icon("M3,5h18v15H3zM7,9h10v7H7zM9,5l3,-3 3,3")
     val Gamepad = icon(
         "M7,8h10a4,4 0 0 1 4,4l0.5,4a2,2 0 0 1 -3.6,1.3l-1.4,-2.3h-9l-1.4,2.3a2,2 0 0 1 -3.6,-1.3l0.5,-4a4,4 0 0 1 4,-4z" +
             "M8,10.5v3M6.5,12h3M16,12h0.01",
@@ -34,7 +35,6 @@ internal object Icons {
     val Muted = icon("M4,9v6h4l5,4V5L8,9zM17,9l5,6M22,9l-5,6")
     val Next = icon("M6,6v12l9,-6zM18.5,6v12")
     val Pause = icon("M8,5v14M16,5v14")
-    val Picture = icon("M4,5h16v14H4zM4,16.5l5,-5 4,4 2.5,-2.5 4.5,4.5M15.5,9h0.01")
     val Play = icon("M8,5v14l11,-7z", filled = true)
     val PlayPause = icon("M5,6v12l8,-6zM17,6v12M21,6v12")
     val Plus = icon("M12,5v14M5,12h14")

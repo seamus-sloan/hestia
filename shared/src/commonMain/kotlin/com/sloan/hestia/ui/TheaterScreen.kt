@@ -43,7 +43,6 @@ import com.sloan.hestia.gear.Room
 import com.sloan.hestia.gear.Tv
 import com.sloan.hestia.gear.YouTube
 import com.sloan.hestia.library.Shelf
-import com.sloan.hestia.picture
 import com.sloan.hestia.playing
 import com.sloan.hestia.youTube
 import com.sloan.hestia.youtube.Video
@@ -212,7 +211,7 @@ private fun Frame(
             if (space == Space.Upright) {
                 Row(horizontalArrangement = Arrangement.spacedBy(space.gap)) {
                     VolumePill(state, viewModel, volume, Modifier.weight(1f))
-                    if (room == Room.Theater) state.picture?.let { PictureMenu(it, viewModel::setPicture, named = false) }
+                    PictureMenu(state, viewModel::setPicture)
                 }
             }
             Dock(room.pages, page) { goTo(it) }

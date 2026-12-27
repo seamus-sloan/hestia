@@ -39,10 +39,10 @@ Hestia runs the whole theater from one place: it wakes the projector, sets the r
 - **Rooms:** Theater, Gaming, Bedroom and Office, picked at the top of every page and remembered by each device. A room shows only what it has: Gaming and Office have only lights, and the Bedroom has every page but Lights.
 - **Home** opens on "Continue watching": half-watched films and episodes and the next episode of each series, last watched first. Anything watched for less than two minutes is left out. Removing something hides it on every device of that Jellyfin user until it is watched again, and changes nothing about its place or history.
 - **Replacing what's playing** asks first, wherever the tap was. The next episode button doesn't.
-- **The Bedroom's Samsung TV** plays the library and opens YouTube videos, but doesn't tell which video is on, so those get only the remote. It has no modes, only on and off. Its picture mode (Filmmaker, Movie, Standard or Dynamic) is at the top of every page while it is on.
+- **The Bedroom's Samsung TV** plays the library and opens YouTube videos, but doesn't tell which video is on, so those get only the remote. It has no modes, only on and off.
 - **Modes:** Movie, PlayStation and Off, on Home. Off is on Remote too and takes two taps, because it happens once a night.
 - **Lights:** the Theater has its own and the Bar's. The Theater's and the Gaming area's have a switch at the top of every Theater page.
-- **The projector's picture mode** is beside the volume while it is on. It offers whatever the projector does for what is playing, which differs between Dolby Vision, HDR and the rest.
+- **The picture mode** is beside the volume in every room with a screen. The bedroom's TV offers Filmmaker, Movie, Standard and Dynamic. The projector's choices follow what is playing, and differ between Dolby Vision, HDR and the rest.
 - **The volume has a ceiling** in each room (`Tv.maxVolume`), whatever the finger does.
 - **An Android device's volume buttons** turn the theater's volume while the app is open there and the receiver is on. iOS has no way to do this.
 - **A finger wins over the device for two seconds,** so a dial never jumps back while the receiver catches up.
