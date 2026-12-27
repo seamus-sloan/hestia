@@ -2,6 +2,8 @@ package com.sloan.hestia.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -32,8 +35,12 @@ import androidx.compose.ui.unit.sp
 import com.sloan.hestia.TheaterViewModel
 import com.sloan.hestia.gear.App
 import com.sloan.hestia.gear.Key
+import kotlin.math.abs
 
 private val PAD_SIZE = 440.dp
+
+/** How far a finger goes before it is a swipe, far enough that a wobbly tap stays a tap. */
+private val SWIPE = 32.dp
 
 private class RemoteKey(val label: String, val icon: ImageVector, val press: () -> Unit)
 
@@ -144,9 +151,25 @@ private fun Block(label: String, icon: ImageVector, modifier: Modifier, onClick:
         }
     }
 
+/** Calls [press] once per swipe, with the way it went. */
+private fun Modifier.onSwipe(press: (Key) -> Unit) = pointerInput(press) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        while (true) {
+            val finger = awaitPointerEvent().changes.firstOrNull { it.id == down.id && it.pressed } ?: break
+            val (x, y) = finger.position - down.position
+            if (maxOf(abs(x), abs(y)) < SWIPE.toPx()) continue
+            finger.consume()
+            press(if (abs(x) > abs(y)) (if (x > 0) Key.Right else Key.Left) else (if (y > 0) Key.Down else Key.Up))
+            break
+        }
+    }
+}
+
+/** Arrows around OK. A swipe anywhere on it moves too, so nobody has to look down to aim. */
 @Composable
-private fun Pad(press: (Key) -> Unit, size: Dp, okLit: Boolean = true) =
-    Box(Modifier.size(size).clip(CircleShape).background(Hearth.Well.copy(alpha = 0.35f)).border(3.dp, Hearth.Cream.copy(alpha = 0.35f), CircleShape).padding(size * 0.03f)) {
+internal fun Pad(press: (Key) -> Unit, size: Dp, okLit: Boolean = true) =
+    Box(Modifier.size(size).clip(CircleShape).onSwipe(press).background(Hearth.Well.copy(alpha = 0.35f)).border(3.dp, Hearth.Cream.copy(alpha = 0.35f), CircleShape).padding(size * 0.03f)) {
         listOf(
             Triple(Icons.Up, Key.Up, Alignment.TopCenter),
             Triple(Icons.Down, Key.Down, Alignment.BottomCenter),
