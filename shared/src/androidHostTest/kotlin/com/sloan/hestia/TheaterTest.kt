@@ -5,6 +5,7 @@ import com.sloan.hestia.gear.GOOGLE_TV_REMOTE
 import com.sloan.hestia.gear.Gear
 import com.sloan.hestia.gear.GearException
 import com.sloan.hestia.gear.Mode
+import com.sloan.hestia.gear.PROJECTOR
 import com.sloan.hestia.gear.PROJECTOR_CAST
 import com.sloan.hestia.gear.RECEIVER
 import com.sloan.hestia.gear.ServiceCall
@@ -32,6 +33,8 @@ private const val VIDEO = "https://www.youtube.com/watch?v=abc"
 private fun youTube(state: String, title: String = "") =
     Entity(state, JsonObject(mapOf("app_name" to JsonPrimitive("YouTube"), "media_title" to JsonPrimitive(title))))
 
+private fun on(source: String) = Entity("on", JsonObject(mapOf("source" to JsonPrimitive(source))))
+
 private val offScreen = Entity("off", JsonObject(emptyMap()))
 private val unheard = Entity("unavailable", JsonObject(emptyMap()))
 private val zoo = youTube("playing", "Me at the zoo")
@@ -50,6 +53,7 @@ private class FakeTheater(
     private val failOn: ServiceCall? = null,
     private val videoOpenings: List<List<Entity>> = listOf(listOf(zoo)),
     private var cast: List<Entity> = listOf(offScreen),
+    private val inputs: Map<String, Entity> = emptyMap(),
 ) : Gear, ProjectorPlayer {
     val calls = mutableListOf<ServiceCall>()
     var wakes = 0
@@ -60,7 +64,7 @@ private class FakeTheater(
     override fun entity(entityId: String) = when (entityId) {
         GOOGLE_TV_REMOTE -> Entity(if (wakesNeeded <= 0) "on" else "off", JsonObject(emptyMap()))
         PROJECTOR_CAST -> cast.first().also { cast = cast.drop(1).ifEmpty { cast } }
-        else -> null
+        else -> inputs[entityId]
     }
 
     override suspend fun call(call: ServiceCall) {
@@ -159,6 +163,27 @@ class TheaterTest : DescribeSpec({
                     val fake = FakeTheater(videoOpenings = listOf(says))
                     theater(fake).watch(VIDEO)
                     fake.calls.count { it == openLink(VIDEO) } shouldBe 1
+                }
+            }
+        }
+
+        it("opens a video straight away when the projector and receiver are already set") {
+            runTest {
+                val fake = FakeTheater(inputs = mapOf(PROJECTOR to on("Home"), RECEIVER to on("TV Audio")))
+                theater(fake).watch(VIDEO)
+                fake.calls.filter { it.entityId == PROJECTOR }.shouldBeEmpty()
+            }
+        }
+
+        mapOf(
+            "the projector shows the PlayStation" to mapOf(PROJECTOR to on("HDMI 3"), RECEIVER to on("TV Audio")),
+            "the receiver plays the PlayStation" to mapOf(PROJECTOR to on("Home"), RECEIVER to on("PlayStation 5")),
+        ).forEach { (what, inputs) ->
+            it("sets every input first when $what") {
+                runTest {
+                    val fake = FakeTheater(inputs = inputs)
+                    theater(fake).watch(VIDEO)
+                    fake.calls shouldBe callsFor(Mode.Movie) + openLink(VIDEO)
                 }
             }
         }

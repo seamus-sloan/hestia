@@ -4,8 +4,10 @@ import com.sloan.hestia.gear.GOOGLE_TV_REMOTE
 import com.sloan.hestia.gear.Gear
 import com.sloan.hestia.gear.GearException
 import com.sloan.hestia.gear.Mode
+import com.sloan.hestia.gear.PROJECTOR
 import com.sloan.hestia.gear.PROJECTOR_CAST
 import com.sloan.hestia.gear.RECEIVER
+import com.sloan.hestia.gear.ServiceCall
 import com.sloan.hestia.gear.WAKE_PROJECTOR
 import com.sloan.hestia.gear.YouTube
 import com.sloan.hestia.gear.callsFor
@@ -39,18 +41,27 @@ private const val RECEIVER_SETTLING_CHECKS = 12
 class Theater(private val gear: Gear, private val jellyfin: ProjectorPlayer) {
 
     /** Tries every step of [mode], then throws the first [GearException] if any step failed. */
-    suspend fun switchTo(mode: Mode) = switchTo(mode) {}
+    suspend fun switchTo(mode: Mode) = switchTo(mode, callsFor(mode)) {}
 
-    /** Runs [whenReady] as soon as [mode] is set, while the receiver is still settling. */
-    private suspend fun switchTo(mode: Mode, whenReady: suspend () -> Unit) = coroutineScope {
+    /** Runs [show] as soon as the theater is ready for a film, while the receiver is still settling. */
+    private suspend fun getReadyTo(show: suspend () -> Unit) = switchTo(Mode.Movie, callsToShow(), show)
+
+    /** Selecting the home screen covers whatever app is open, so that is left out when every input is already right. */
+    private fun callsToShow(): List<ServiceCall> {
+        val calls = callsFor(Mode.Movie)
+        val ready = calls.filter { it.service == "select_source" }.all { gear.entity(it.entityId)?.text("source") == it.data["source"] }
+        return if (ready) calls.filter { it.entityId != PROJECTOR } else calls
+    }
+
+    private suspend fun switchTo(mode: Mode, calls: List<ServiceCall>, whenReady: suspend () -> Unit) = coroutineScope {
         val justWoke = mode != Mode.Off && wakeProjector()
-        run(mode)
+        run(calls)
         if (justWoke) launch { holdReceiverInput(mode) }
         whenReady()
     }
 
-    private suspend fun run(mode: Mode) {
-        val failures = callsFor(mode).mapNotNull { call ->
+    private suspend fun run(calls: List<ServiceCall>) {
+        val failures = calls.mapNotNull { call ->
             try {
                 gear.call(call)
                 null
@@ -63,7 +74,7 @@ class Theater(private val gear: Gear, private val jellyfin: ProjectorPlayer) {
 
     /** Gets the theater ready, starts an item from the library [from] into it, and returns once it is playing. */
     suspend fun play(itemId: String, from: Duration = Duration.ZERO) {
-        switchTo(Mode.Movie) {
+        getReadyTo {
             withTimeoutOrNull(PLAY_TIMEOUT) {
                 while (!tryToPlay(itemId, from)) Unit
             } ?: throw GearException("It didn't start on the projector")
@@ -71,7 +82,7 @@ class Theater(private val gear: Gear, private val jellyfin: ProjectorPlayer) {
     }
 
     /** Gets the theater ready, opens a video's [address] on the projector, and returns once it is playing. */
-    suspend fun watch(address: String) = switchTo(Mode.Movie) {
+    suspend fun watch(address: String) = getReadyTo {
         val playing = withTimeoutOrNull(WATCH_TIMEOUT) { (1..WATCH_ATTEMPTS).any { tryToWatch(address) } }
         if (playing != true) throw GearException("It didn't start on the projector")
     }
