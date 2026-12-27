@@ -2,6 +2,7 @@ package com.sloan.hestia.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -30,6 +31,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -144,24 +146,29 @@ internal fun TheaterScreen(
         },
     ) {
         CompositionLocalProvider(LocalSpace provides spaceFor(maxWidth, maxHeight)) {
-            Glow(
-                loudness = if (room.tv != null) state.volume.coerceAtMost(state.tv.maxVolume) / state.tv.maxVolume.toFloat() else state.brightnessIn(room),
-                shade = if (onScreen?.paused == false) DIMMED_FOR_FILM else 0f,
-            )
-            Frame(room, goToRoom, state, viewModel, volume, page, onScreen, ::goTo, signIn) {
-                when (it) {
-                    Page.Home -> HomePage(state, viewModel, ::goTo)
-                    Page.Movies, Page.Shows, Page.Anime -> {
-                        val shelf = Shelf.valueOf(it.name)
-                        TitlesPage(shelf, state.local.shelves[shelf], state.local.episodes, openTitle, { id -> openTitle = id }, viewModel)
+            val sleep = remember { MutableTransitionState(false) }.apply { targetState = asleep }
+            val hidden = sleep.isIdle && sleep.currentState
+            Box(Modifier.fillMaxSize().drawWithContent { if (!hidden) drawContent() }) {
+                Glow(
+                    loudness = if (room.tv != null) state.volume.coerceAtMost(state.tv.maxVolume) / state.tv.maxVolume.toFloat() else state.brightnessIn(room),
+                    shade = if (onScreen?.paused == false) DIMMED_FOR_FILM else 0f,
+                    hidden,
+                )
+                Frame(room, goToRoom, state, viewModel, volume, page, onScreen, ::goTo, signIn) {
+                    when (it) {
+                        Page.Home -> HomePage(state, viewModel, ::goTo)
+                        Page.Movies, Page.Shows, Page.Anime -> {
+                            val shelf = Shelf.valueOf(it.name)
+                            TitlesPage(shelf, state.local.shelves[shelf], state.local.episodes, openTitle, { id -> openTitle = id }, viewModel)
+                        }
+                        Page.YouTube -> youTube { video ->
+                            viewModel.play(video)
+                            if (state.tv != Tv.Theater) goTo(Page.Remote)
+                        }
+                        Page.Seerr -> requests()
+                        Page.Remote -> RemotePage(onScreen, viewModel) { viewModel.switchTo(Mode.Off) }
+                        Page.Lights -> LightsPage(room.lights, state.entities, viewModel::turnDial, viewModel::press)
                     }
-                    Page.YouTube -> youTube { video ->
-                        viewModel.play(video)
-                        if (state.tv != Tv.Theater) goTo(Page.Remote)
-                    }
-                    Page.Seerr -> requests()
-                    Page.Remote -> RemotePage(onScreen, viewModel) { viewModel.switchTo(Mode.Off) }
-                    Page.Lights -> LightsPage(room.lights, state.entities, viewModel::turnDial, viewModel::press)
                 }
             }
             val playing = state.playing
@@ -169,7 +176,7 @@ internal fun TheaterScreen(
                 BackHandler { viewModel.answerSwitch(false) }
                 SwitchQuestion(playing.orEmpty(), switch.to, viewModel::answerSwitch)
             }
-            AnimatedVisibility(asleep, enter = fadeIn(tween(900)), exit = fadeOut()) {
+            AnimatedVisibility(sleep, enter = fadeIn(tween(900)), exit = fadeOut()) {
                 Box(Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }) {
                     SleepScreen(
                         onScreen,

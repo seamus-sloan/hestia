@@ -2,10 +2,10 @@ package com.sloan.hestia.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -15,19 +15,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,7 +39,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -56,6 +56,7 @@ import kotlinx.datetime.toLocalDateTime
 
 private const val ROWS = 3
 private const val DRIFT_DP_PER_SECOND = 14f
+private val GAP = 12.dp
 
 private val Dark = Color(0xFF0D0407)
 private val DimGold = Color(0xFFFFD7A8)
@@ -102,7 +103,7 @@ private fun BoxScope.Wandering(content: @Composable () -> Unit) {
 @Composable
 private fun Vignette(middle: Float, wide: Boolean) {
     val upright = LocalSpace.current == Space.Upright
-    Canvas(Modifier.fillMaxSize()) {
+    Canvas(Modifier.fillMaxSize().drawnSmall()) {
         val reach = Size(size.width * if (upright) 1.5f else if (wide) 0.62f else 0.42f, size.height * if (upright) 0.62f else if (wide) 0.9f else 0.6f)
         scale(1f, reach.height / reach.width) {
             drawRect(
@@ -161,33 +162,36 @@ internal fun ending(film: NowPlaying, now: Instant, zone: TimeZone): String =
 private fun Drift(library: List<Title>, posterUrl: (String) -> String) {
     if (library.isEmpty()) return
     val shuffled = remember(library) { library.shuffled() }
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp)) {
+    val drifted = rememberSeconds(DRIFT_DP_PER_SECOND)
+    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(GAP)) {
         repeat(ROWS) { row ->
-            DriftingRow(shuffled, posterUrl, start = row * shuffled.size / ROWS, Modifier.weight(1f))
+            DriftingRow(shuffled, posterUrl, start = row * shuffled.size / ROWS, drifted, Modifier.weight(1f))
         }
     }
 }
 
+/** Slides a few posters as one, and only lays them out again when one has left and the next is due. */
 @Composable
-private fun DriftingRow(titles: List<Title>, posterUrl: (String) -> String, start: Int, modifier: Modifier) {
-    val list = rememberLazyListState(initialFirstVisibleItemIndex = start)
-    val speed = with(LocalDensity.current) { DRIFT_DP_PER_SECOND.dp.toPx() }
-    LaunchedEffect(list) {
-        var last = withFrameNanos { it }
-        while (true) {
-            val now = withFrameNanos { it }
-            list.scrollBy(speed * (now - last) / 1_000_000_000f)
-            last = now
+private fun DriftingRow(titles: List<Title>, posterUrl: (String) -> String, start: Int, drifted: FloatState, modifier: Modifier) =
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val poster = maxHeight * 2 / 3
+        val step = poster + GAP
+        val slots = (maxWidth / step).toInt() + 2
+        val gone by remember(step) { derivedStateOf { (drifted.floatValue / step.value).toInt() } }
+        Row(
+            Modifier.wrapContentWidth(Alignment.Start, unbounded = true).graphicsLayer { translationX = (step * gone - drifted.floatValue.dp).toPx() },
+            Arrangement.spacedBy(GAP),
+        ) {
+            repeat(slots) { slot ->
+                val index = start + gone + slot
+                key(index) {
+                    AsyncImage(
+                        posterUrl(titles[index % titles.size].id),
+                        null,
+                        Modifier.fillMaxHeight().width(poster).clip(RoundedCornerShape(16.dp)),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+            }
         }
     }
-    LazyRow(modifier.fillMaxWidth(), list, horizontalArrangement = Arrangement.spacedBy(12.dp), userScrollEnabled = false) {
-        items(Int.MAX_VALUE) { index ->
-            AsyncImage(
-                posterUrl(titles[index % titles.size].id),
-                null,
-                Modifier.fillMaxHeight().aspectRatio(2f / 3f).clip(RoundedCornerShape(16.dp)),
-                contentScale = ContentScale.Crop,
-            )
-        }
-    }
-}

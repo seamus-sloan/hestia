@@ -228,7 +228,7 @@ Only something that would end the film asks first. A Raised card over a dimmed p
 - Dragging moves a dial from where it is. Touching a spot never jumps to it.
 
 ### The Glow
-The fire behind every page (`Glow.kt`). Its height follows the volume, or the lights in a room without any, and a ring of light spreads through it when that changes. It darkens while something plays or the app sleeps.
+The fire behind every page (`Glow.kt`). Its height follows the volume, or the lights in a room without any, and a ring of light spreads through it when that changes. It darkens while something plays and stops while the app sleeps. It is drawn at an eighth of its size and stretched, because a tablet can't fill the screen with this many gradients in time.
 
 ### The Player
 What the Remote page shows beside the pad while something plays (`Player.kt`): the picture, the name, how far in it is, and the controls. Pause is the only lit control, so the pad's OK rests until nothing plays. Next episode shows only when there is one. Dragging the bar jumps when the finger lets go. A video that doesn't tell its length gets only pause and stop.
@@ -238,7 +238,7 @@ Posters drift past a dark vignette with a slowly wandering clock. While somethin
 
 ### Motion
 - Pages crossfade in 180ms. The glow follows the volume over 600ms and darkens over 1.2s.
-- The fire runs at about 30 frames a second, and stands still when the device turns animations off.
+- The fire and the drifting posters run at about 30 frames a second, and stand still when the device turns animations off.
 
 ## Do's and Don'ts
 
