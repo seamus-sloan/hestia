@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img">
+  <title>Hestia</title>
+  <linearGradient id="fire" gradientUnits="userSpaceOnUse" x1="256" y1="472" x2="256" y2="40">
+    <stop stop-color="#FFD23F" />
+    <stop offset=".5" stop-color="#FF8A2A" />
+    <stop offset="1" stop-color="#E5232B" />
+  </linearGradient>
+  <circle cx="256" cy="256" r="200" fill="none" stroke="url(#fire)" stroke-width="32" />
+  <path fill="url(#fire)" d="M93 222C112 240 114 274 136 274C166 274 142 212 184 164C182 196 194 218 212 218C246 218 230 148 290 100C272 168 322 186 328 230C330 246 335 252 342 252C357 252 362 222 362 190C386 226 374 280 397 280C413 280 420 258 421 236A166 166 0 1 1 93 222Z" />
+</svg>
