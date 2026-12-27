@@ -33,10 +33,11 @@ Needs JDK 21 and the Android SDK.
 ```bash
 echo "sdk.dir=$HOME/Android/Sdk" > local.properties
 ./gradlew :app:installDebug             # the tablet or phone
+./gradlew :app:assembleRelease          # faster and smaller, for a device that stays put
 ./gradlew :opener:installDebug          # the projector
 ```
 
-On Linux, `scripts/provision.sh` can sign a connected tablet in from the computer instead of on the device.
+On Linux, `scripts/provision.sh` can sign a connected tablet in from the computer instead of on the device. It needs the debug build. A release build installed over that one keeps the sign-ins.
 
 ### iPhone and iPad
 

@@ -39,7 +39,7 @@ jobs:
         run: ./gradlew :shared:verifyRoborazziAndroidHostTest
 
       - name: Build the Android apps
-        run: ./gradlew :app:assembleDebug :opener:assembleDebug
+        run: ./gradlew :app:assembleDebug :app:assembleRelease :opener:assembleDebug
 
       # Linking needs a Mac, whose minutes cost ten times as much, so only the TestFlight workflow does it.
       - name: Compile for iOS
