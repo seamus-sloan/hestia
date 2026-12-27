@@ -49,6 +49,7 @@ import com.sloan.hestia.gear.Key
 import com.sloan.hestia.gear.Lights
 import com.sloan.hestia.gear.Link
 import com.sloan.hestia.gear.Mode
+import com.sloan.hestia.gear.PictureMode
 import com.sloan.hestia.gear.RECEIVER
 import com.sloan.hestia.gear.Room
 import com.sloan.hestia.gear.Tv
@@ -115,6 +116,7 @@ internal fun TopBar(
                         Lamp(lights.name, on) { viewModel.press(setLight(lights.id, !on)) }
                     }
                 }
+                state.local.picture?.let { PillMenu(it, PictureMode.entries, Icons.Tv, "Change the picture", viewModel::switchTo) }
                 Box(Modifier.weight(1f)) { if (onScreen != null && !upright) PlayingPill(onScreen, openPlaying) }
                 RoomMenu(room, goToRoom)
                 if (!upright && room.tv != null) VolumePill(state, viewModel, volume)
@@ -161,21 +163,26 @@ private fun PlayingPill(onScreen: OnScreen, onClick: () -> Unit, modifier: Modif
 
 /** Which room this device is in. The rest of the app follows it. */
 @Composable
-internal fun RoomMenu(current: Room, onSelect: (Room) -> Unit) {
+internal fun RoomMenu(current: Room, onSelect: (Room) -> Unit) =
+    PillMenu(current, Room.entries, Icons.Door.takeIf { LocalSpace.current != Space.Upright }, "Change room", onSelect)
+
+/** A pill that says which of [choices] is [current], and opens them all. */
+@Composable
+internal fun <T : Enum<T>> PillMenu(current: T, choices: List<T>, icon: ImageVector?, label: String, onSelect: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        Pressable({ open = true }, Modifier.height(LocalSpace.current.bar), role = Role.DropdownList, label = "Change room") {
+        Pressable({ open = true }, Modifier.height(LocalSpace.current.bar), role = Role.DropdownList, label = label) {
             Row(Modifier.padding(start = 16.dp, end = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                if (LocalSpace.current != Space.Upright) Glyph(Icons.Door, null, 22.dp)
+                icon?.let { Glyph(it, null, 22.dp) }
                 Label(current.name)
                 Glyph(Icons.Down, null, 20.dp)
             }
         }
         Menu(open, { open = false }) {
-            Room.entries.forEach { room ->
-                MenuChoice(room.name, selected = room == current) {
+            choices.forEach { choice ->
+                MenuChoice(choice.name, selected = choice == current) {
                     open = false
-                    onSelect(room)
+                    onSelect(choice)
                 }
             }
         }

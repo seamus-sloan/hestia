@@ -9,8 +9,10 @@ import com.sloan.hestia.gear.Key
 import com.sloan.hestia.gear.Link
 import com.sloan.hestia.gear.Mode
 import com.sloan.hestia.gear.PROJECTOR_CAST
+import com.sloan.hestia.gear.PictureMode
 import com.sloan.hestia.gear.ServiceCall
 import com.sloan.hestia.gear.Tv
+import com.sloan.hestia.gear.TvPicture
 import com.sloan.hestia.gear.YouTube
 import com.sloan.hestia.gear.followDial
 import com.sloan.hestia.gear.gap
@@ -44,6 +46,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
 
 private val PLAYER_CHECK_INTERVAL = 3.seconds
+private val PICTURE_CHECK_INTERVAL = 10.seconds
 private val LIBRARY_RETRY_INTERVAL = 10.seconds
 private val LIBRARY_REFRESH_INTERVAL = 10.minutes
 
@@ -75,6 +78,8 @@ data class LocalState(
     val nextEpisode: Episode? = null,
     /** The last video this device started, for its artwork. */
     val startedVideo: Video? = null,
+    /** How the TV shows its picture, where the app can change it. */
+    val picture: PictureMode? = null,
     val switch: Switch? = null,
     val busyWith: String? = null,
     val problem: String? = null,
@@ -107,6 +112,7 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
         }
         viewModelScope.launch { followPlayer() }
         viewModelScope.launch { followEpisode() }
+        services.picture?.let { viewModelScope.launch { followPicture(it) } }
         viewModelScope.launch { jumps.follow { attempt(it) } }
     }
 
@@ -171,6 +177,15 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
             local.update { it.copy(busyWith = null) }
         }
         press(services.tv.press(key))
+    }
+
+    fun switchTo(picture: PictureMode) {
+        viewModelScope.launch {
+            attempt {
+                services.picture?.switchTo(picture)
+                local.update { it.copy(picture = picture) }
+            }
+        }
     }
 
     fun open(app: App) = runTask("Opening ${app.name}") { services.stage.open(app) }
@@ -243,6 +258,14 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
             val seen = libraryChanges.value
             val wait = if (attempt(load)) LIBRARY_REFRESH_INTERVAL else LIBRARY_RETRY_INTERVAL
             withTimeoutOrNull(wait) { libraryChanges.first { it != seen } }
+        }
+    }
+
+    private suspend fun followPicture(tv: TvPicture) {
+        while (true) {
+            val mode = tv.mode()
+            local.update { it.copy(picture = mode) }
+            delay(PICTURE_CHECK_INTERVAL)
         }
     }
 

@@ -4,6 +4,8 @@ import com.sloan.hestia.gear.HomeAssistantClient
 import com.sloan.hestia.gear.Room
 import com.sloan.hestia.gear.SamsungTv
 import com.sloan.hestia.gear.Tv
+import com.sloan.hestia.gear.TvPicture
+import com.sloan.hestia.gear.uncheckedHttp
 import com.sloan.hestia.library.JellyfinClient
 import com.sloan.hestia.youtube.Person
 import io.ktor.client.HttpClient
@@ -40,6 +42,9 @@ class CredentialStore(private val read: () -> String?, private val write: (Strin
 class Services(http: HttpClient, homeAssistantToken: String, jellyfinToken: String, val tv: Tv = Tv.Theater) {
     val home = HomeAssistantClient(http, HOME_ASSISTANT, homeAssistantToken)
     val jellyfin = JellyfinClient(http, JELLYFIN, jellyfinToken, tv.jellyfinName)
+    val picture = if (tv == Tv.Bedroom && Env.BEDROOM_TV_TOKEN.isNotEmpty()) {
+        TvPicture(uncheckedHttp(), "${Env.BEDROOM_TV_URL.replaceFirst("http:", "https:")}:1516", Env.BEDROOM_TV_TOKEN)
+    } else null
     val stage: Stage = when (tv) {
         Tv.Theater -> Theater(home, jellyfin)
         Tv.Bedroom -> Bedroom(home, SamsungTv(http, apps = "${Env.BEDROOM_TV_URL}:8001", casting = "${Env.BEDROOM_TV_URL}:8080"), jellyfin)

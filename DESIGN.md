@@ -219,7 +219,7 @@ Only something that would end the film asks first. A Raised card over a dimmed p
 ### Navigation
 - **The dock:** one Well with eight equal tabs. The current one is lit, and the others have no background.
 - **Light switches:** the whole pill, marked with a bulb, lights up with the lights.
-- **The room menu:** a pill marked with a door, which the phone held upright leaves out.
+- **The room menu:** a pill marked with a door, which the phone held upright leaves out. The bedroom's picture menu is the same pill, marked with a TV, on the left.
 - **Menus:** Solid Well, with 56dp rows.
 
 ### Dials
