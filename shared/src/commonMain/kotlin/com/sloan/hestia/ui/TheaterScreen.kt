@@ -175,7 +175,7 @@ private fun Frame(
         if (!typing || space != Space.Sideways) TopBar(room, goToRoom, state, viewModel, onScreen.takeIf { page != Page.Remote }) { goTo(Page.Remote) }
         Status(state, viewModel::dismissProblem, signIn)
         Crossfade(page, Modifier.weight(1f), tween(180), label = "page", content = content)
-        if (room == Room.Theater && state.youTube is YouTube.WhoIsWatching) WhoIsWatching(viewModel::press)
+        if (room == Room.Theater && state.local.busyWith == null && state.youTube is YouTube.WhoIsWatching) WhoIsWatching(viewModel::press)
         if (!typing && room.pages.size > 1) {
             if (space == Space.Upright) VolumePill(state, viewModel, Modifier.fillMaxWidth())
             Dock(room.pages, page) { goTo(it) }

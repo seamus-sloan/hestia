@@ -21,6 +21,8 @@ internal class OnScreen(
     val film: NowPlaying? = null,
     val togglePause: () -> Unit,
     val stop: () -> Unit,
+    /** Plays the next episode, when there is one. */
+    val playNext: (() -> Unit)? = null,
 )
 
 internal val TheaterState.youTube: YouTube? get() = entities[PROJECTOR_CAST]?.toYouTube()
@@ -38,6 +40,7 @@ internal fun TheaterState.onScreen(viewModel: TheaterViewModel): OnScreen? {
             film = film,
             togglePause = viewModel::togglePause,
             stop = viewModel::stop,
+            playNext = local.nextEpisode?.let { { viewModel.playNext(it) } },
         )
         video != null -> OnScreen(
             title = video.title,

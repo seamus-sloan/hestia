@@ -25,7 +25,10 @@ import kotlinx.serialization.json.putJsonObject
 
 private const val TICKS_PER_MICROSECOND = 10L
 private const val CAPTIONS_OFF = -1
-private const val UP_NEXT_LIMIT = "10"
+private const val UP_NEXT_LIMIT = 10
+
+/** How many watched episodes to look through for when each series was last watched. */
+private const val WATCHED_LIMIT = "100"
 
 private fun episodeLabel(season: Int?, number: Int?, name: String) = "S$season E$number, $name"
 
@@ -58,18 +61,41 @@ class JellyfinClient(private val http: HttpClient, private val server: String, p
         parameters.append("fields", "Overview")
     }.map(ItemDto::toEpisode)
 
-    /** Returns what this user is in the middle of, then the next episode of every other series they follow. */
+    /** Returns the episode that follows the one playing, or null when there is none. */
+    suspend fun episodeAfter(playing: NowPlaying): Episode? {
+        if (playing.artId == playing.itemId) return null
+        return items {
+            appendPathSegments("Shows", playing.artId, "Episodes")
+            parameters.append("startItemId", playing.itemId)
+            parameters.append("limit", "2")
+        }.getOrNull(1)?.toEpisode()
+    }
+
+    /** Returns what this user is in the middle of and the next episode of each series they follow, last watched first. */
     suspend fun upNext(): List<UpNext> {
         val halfWatched = items {
             appendPathSegments("UserItems", "Resume")
             parameters.append("mediaTypes", "Video")
-            parameters.append("limit", UP_NEXT_LIMIT)
+            parameters.append("limit", UP_NEXT_LIMIT.toString())
         }
         val nextEpisodes = items {
             appendPathSegments("Shows", "NextUp")
-            parameters.append("limit", UP_NEXT_LIMIT)
+            parameters.append("limit", UP_NEXT_LIMIT.toString())
         }
-        return (halfWatched + nextEpisodes).map(ItemDto::toUpNext).distinctBy(UpNext::artId)
+        val watched = items {
+            appendPathSegments("Items")
+            parameters.append("includeItemTypes", "Episode")
+            parameters.append("recursive", "true")
+            parameters.append("filters", "IsPlayed")
+            parameters.append("sortBy", "DatePlayed")
+            parameters.append("sortOrder", "Descending")
+            parameters.append("limit", WATCHED_LIMIT)
+        }.distinctBy(ItemDto::seriesId).associate { it.seriesId to it.userData.lastPlayed }
+        return (halfWatched.map { it to it.userData.lastPlayed } + nextEpisodes.map { it to watched[it.seriesId] })
+            .sortedByDescending { (_, lastPlayed) -> lastPlayed.orEmpty() }
+            .map { (item, _) -> item.toUpNext() }
+            .distinctBy(UpNext::artId)
+            .take(UP_NEXT_LIMIT)
     }
 
     /** Approves another device's Quick Connect [code], which signs it in as this user. */
@@ -202,6 +228,7 @@ private class TrailerDto(@SerialName("Url") val url: String? = null)
 private class UserDataDto(
     @SerialName("Played") val played: Boolean = false,
     @SerialName("PlaybackPositionTicks") val positionTicks: Long = 0,
+    @SerialName("LastPlayedDate") val lastPlayed: String? = null,
 )
 
 @Serializable

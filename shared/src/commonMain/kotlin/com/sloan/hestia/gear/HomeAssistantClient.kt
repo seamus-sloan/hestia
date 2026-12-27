@@ -57,8 +57,8 @@ interface Gear {
     /** Runs [call] and returns once it is done, or throws [GearException]. */
     suspend fun call(call: ServiceCall)
 
-    /** Returns whether [entityId] was on when last heard from. */
-    fun isOn(entityId: String): Boolean
+    /** Returns what [entityId] was when last heard from, or null when there is no such thing. */
+    fun entity(entityId: String): Entity?
 }
 
 /** The last known state of one Home Assistant entity. [changedAt] is when [state] last became something else. */
@@ -98,7 +98,7 @@ class HomeAssistantClient(
         }
     }
 
-    override fun isOn(entityId: String) = _entities.value[entityId]?.state == "on"
+    override fun entity(entityId: String) = _entities.value[entityId]
 
     override suspend fun call(call: ServiceCall) {
         if (changesNothing(call)) return

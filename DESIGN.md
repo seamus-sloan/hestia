@@ -15,12 +15,6 @@ colors:
   apricot: "#FFD0A6"
   ink: "#3D0A12"
 typography:
-  display:
-    fontFamily: "Gabarito"
-    fontSize: "58sp"
-    fontWeight: 600
-    lineHeight: 1.08
-    letterSpacing: "-0.01em"
   headline:
     fontFamily: "Gabarito"
     fontSize: "42sp"
@@ -156,9 +150,8 @@ Every colour belongs to a fire at night: burgundy dark, orange flame, cream ligh
 **Character:** Round and sturdy, friendly without being childish, and easy to read from a seat.
 
 ### Hierarchy
-- **Display** (`display`, 34sp on phones): the title to carry on with on Home.
 - **Headline** (`headline`, 30sp on phones): the name of an open title, and of what is playing.
-- **Title** (`title`): section names such as "New in your library", and room names, which grow to 32sp on a tablet.
+- **Title** (`title`): section names such as "New in your library", and room names, which grow to 32sp on a tablet. "Continue watching" is 28sp, or 26sp on phones, because it leads Home.
 - **Body** (`body`): stories and instructions, at most 480dp wide when centered.
 - **Label** (`label`): the words on controls, from 14 to 22sp by the size of the control.
 - **Detail** (`detail`): the smaller print beside a label, in Apricot.
@@ -214,7 +207,7 @@ Calm until they matter.
 
 ### Cards / Containers
 - **Posters** are 2:3 and show their title until the picture arrives. A badge is a Solid Well pill along the bottom.
-- **Up next cards** are 16:9, with progress as a 6dp Highlight line along the bottom and a 4dp Highlight border when picked.
+- **Continue watching cards** are 16:9 with the name and what is left under them, and progress as a 6dp Highlight line along the bottom. The picture plays, and the name opens the details.
 - **Lights and series** sit in a Well. Containers have no borders.
 
 ### Inputs / Fields
@@ -235,7 +228,7 @@ Calm until they matter.
 The fire behind every page (`Glow.kt`). Its height follows the volume, or the lights in a room without any, and a ring of light spreads through it when that changes. It darkens while something plays or the app sleeps.
 
 ### The Player
-What the Remote page shows beside the pad while something plays (`Player.kt`): the picture, the name, how far in it is, and the controls. Pause is the only lit control, so the pad's OK rests until nothing plays. Dragging the bar jumps when the finger lets go. A video that doesn't tell its length gets only pause and stop.
+What the Remote page shows beside the pad while something plays (`Player.kt`): the picture, the name, how far in it is, and the controls. Pause is the only lit control, so the pad's OK rests until nothing plays. Next episode shows only when there is one. Dragging the bar jumps when the finger lets go. A video that doesn't tell its length gets only pause and stop.
 
 ### The Sleep Screen
 Posters drift past a dark vignette with a slowly wandering clock. While something plays, its poster, its name and when it ends wander along with the clock. PlayStation shows a gamepad.

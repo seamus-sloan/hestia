@@ -84,22 +84,54 @@ class JellyfinClientTest : DescribeSpec({
     }
 
     describe("upNext") {
-        it("puts half-watched items before the next episode of each other series") {
+        it("puts what was watched last first and each series once") {
             answer(
                 """{"Items":[{"Id":"m1","Name":"Arrietty","RunTimeTicks":60000000000,
-                    "UserData":{"PlaybackPositionTicks":15000000000}},
-                    {"Id":"e12","Name":"Existence","SeriesName":"Ramparts","SeriesId":"s1","ParentIndexNumber":2,"IndexNumber":12}]}""",
+                    "UserData":{"PlaybackPositionTicks":15000000000,"LastPlayedDate":"2026-12-20T20:00:00Z"}},
+                    {"Id":"e12","Name":"Existence","SeriesName":"Ramparts","SeriesId":"s1","ParentIndexNumber":2,"IndexNumber":12,
+                    "UserData":{"LastPlayedDate":"2026-12-19T20:00:00Z"}}]}""",
             )
             answer(
-                """{"Items":[{"Id":"e12","Name":"Existence","SeriesName":"Ramparts","SeriesId":"s1"},
-                    {"Id":"e20","Name":"Shadow","SeriesName":"Bleach","SeriesId":"s2","ParentIndexNumber":1,"IndexNumber":20}]}""",
+                """{"Items":[{"Id":"e20","Name":"Shadow","SeriesName":"Bleach","SeriesId":"s2","ParentIndexNumber":1,"IndexNumber":20},
+                    {"Id":"e12","Name":"Existence","SeriesName":"Ramparts","SeriesId":"s1"},
+                    {"Id":"e7","Name":"Spider","SeriesName":"Dororo","SeriesId":"s3","ParentIndexNumber":1,"IndexNumber":7}]}""",
+            )
+            answer(
+                """{"Items":[{"Id":"e19","Name":"Ichigo","SeriesId":"s2","UserData":{"LastPlayedDate":"2026-12-21T20:00:00Z"}},
+                    {"Id":"e18","Name":"Reunion","SeriesId":"s2","UserData":{"LastPlayedDate":"2026-11-01T20:00:00Z"}},
+                    {"Id":"e11","Name":"Thaw","SeriesId":"s1","UserData":{"LastPlayedDate":"2026-12-18T20:00:00Z"}}]}""",
             )
 
             jellyfin.upNext() shouldBe listOf(
+                UpNext("e20", artId = "s2", name = "Bleach", detail = "S1 E20, Shadow"),
                 UpNext("m1", artId = "m1", name = "Arrietty", resumeAt = 25.minutes, progress = 0.25f),
                 UpNext("e12", artId = "s1", name = "Ramparts", detail = "S2 E12, Existence"),
-                UpNext("e20", artId = "s2", name = "Bleach", detail = "S1 E20, Shadow"),
+                UpNext("e7", artId = "s3", name = "Dororo", detail = "S1 E7, Spider"),
             )
+        }
+    }
+
+    describe("episodeAfter") {
+        val existence = NowPlaying("e12", artId = "s1", title = "Ramparts")
+
+        it("returns the episode that follows the one playing") {
+            answer(
+                """{"Items":[{"Id":"e12","Name":"Existence","ParentIndexNumber":2,"IndexNumber":12},
+                    {"Id":"e13","Name":"The Thaw","ParentIndexNumber":2,"IndexNumber":13}]}""",
+            )
+
+            jellyfin.episodeAfter(existence) shouldBe Episode("e13", season = 2, number = 13, name = "The Thaw")
+            server.takeRequest().url.queryParameter("startItemId") shouldBe "e12"
+        }
+
+        it("returns nothing after the last episode") {
+            answer("""{"Items":[{"Id":"e12","Name":"Existence"}]}""")
+            jellyfin.episodeAfter(existence) shouldBe null
+        }
+
+        it("asks nothing about a movie") {
+            jellyfin.episodeAfter(NowPlaying("m1", artId = "m1", title = "Ray Gunn")) shouldBe null
+            server.requestCount shouldBe 0
         }
     }
 

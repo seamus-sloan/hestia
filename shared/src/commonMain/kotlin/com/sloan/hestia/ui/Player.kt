@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.sloan.hestia.TheaterViewModel
 import com.sloan.hestia.library.NowPlaying
@@ -45,30 +46,38 @@ import kotlinx.coroutines.delay
 private val BACK = (-10).seconds
 private val AHEAD = 30.seconds
 
+/** Any shorter and a large picture over the name would be a sliver. */
+private val TALL_ENOUGH_TO_STACK = 460.dp
+
+/** How wide the controls are when all of them show, in small buttons. */
+private const val WIDEST_TRANSPORT = 6.3f
+
 /** How long a jump is trusted over the projector, which takes a few seconds to report it. */
 private val SEEK_SETTLE = 6.seconds
 
 /** What's playing and how to control it. A video the projector tells little about gets only what it can do. */
 @Composable
-internal fun Player(onScreen: OnScreen, viewModel: TheaterViewModel, modifier: Modifier = Modifier) {
-    val film = onScreen.film
-    val playhead = rememberPlayhead(film, viewModel::seek)
-    val space = LocalSpace.current
-    val roomy = space == Space.Roomy
-    Column(modifier, Arrangement.spacedBy(if (roomy) 14.dp else 6.dp, Alignment.CenterVertically)) {
-        if (roomy) {
-            Art(onScreen.artUrl, Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(max = 330.dp).fillMaxHeight())
-            Names(onScreen, playhead, 40f)
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Art(onScreen.artUrl, Modifier.width(if (space == Space.Upright) 130.dp else 190.dp).aspectRatio(16f / 9f))
-                Names(onScreen, playhead, 24f)
+internal fun Player(onScreen: OnScreen, viewModel: TheaterViewModel, modifier: Modifier = Modifier) =
+    BoxWithConstraints(modifier, propagateMinConstraints = true) {
+        val film = onScreen.film
+        val playhead = rememberPlayhead(film, viewModel::seek)
+        val space = LocalSpace.current
+        val roomy = space == Space.Roomy
+        val stacked = roomy && maxHeight >= TALL_ENOUGH_TO_STACK
+        Column(verticalArrangement = Arrangement.spacedBy(if (roomy) 14.dp else 6.dp, Alignment.CenterVertically)) {
+            if (stacked) {
+                Art(onScreen.artUrl, Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(max = 330.dp).fillMaxHeight())
+                Names(onScreen, playhead, 40f)
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Art(onScreen.artUrl, Modifier.width(if (space == Space.Upright) 130.dp else 190.dp).aspectRatio(16f / 9f))
+                    Names(onScreen, playhead, 24f)
+                }
             }
+            if (film != null && film.length.isPositive()) SeekBar(film, playhead)
+            Transport(onScreen, playhead, viewModel)
         }
-        if (film != null && film.length.isPositive()) SeekBar(film, playhead)
-        Transport(onScreen, playhead, viewModel)
     }
-}
 
 @Composable
 private fun Names(onScreen: OnScreen, playhead: Playhead, size: Float) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -81,15 +90,17 @@ private fun Names(onScreen: OnScreen, playhead: Playhead, size: Float) = Column(
 }
 
 @Composable
-private fun Transport(onScreen: OnScreen, playhead: Playhead, viewModel: TheaterViewModel) {
+private fun Transport(onScreen: OnScreen, playhead: Playhead, viewModel: TheaterViewModel) = BoxWithConstraints(Modifier.fillMaxWidth()) {
     val roomy = LocalSpace.current == Space.Roomy
-    val small = if (roomy) 72.dp else 52.dp
+    val gap = if (roomy) 14.dp else 8.dp
+    val small = min(if (roomy) 72.dp else 52.dp, (maxWidth - gap * 5) / WIDEST_TRANSPORT)
     val film = onScreen.film
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(if (roomy) 18.dp else 12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(gap, Alignment.CenterHorizontally), Alignment.CenterVertically) {
         if (film != null && film.captions.isNotEmpty()) CaptionsButton(film, small, viewModel::showCaptions)
         if (film != null) RoundButton(Icons.Rewind, "Back 10 seconds", small) { playhead.skip(BACK) }
         RoundButton(if (onScreen.paused) Icons.Play else Icons.Pause, if (onScreen.paused) "Resume" else "Pause", small * 1.3f, lit = true, onScreen.togglePause)
         if (film != null) RoundButton(Icons.Forward, "Skip 30 seconds", small) { playhead.skip(AHEAD) }
+        onScreen.playNext?.let { RoundButton(Icons.Next, "Next episode", small, onClick = it) }
         RoundButton(Icons.Stop, "Stop", small, onClick = onScreen.stop)
     }
 }

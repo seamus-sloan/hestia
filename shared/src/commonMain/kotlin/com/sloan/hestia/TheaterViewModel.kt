@@ -9,6 +9,7 @@ import com.sloan.hestia.gear.Mode
 import com.sloan.hestia.gear.ServiceCall
 import com.sloan.hestia.gear.followDial
 import com.sloan.hestia.gear.gap
+import com.sloan.hestia.gear.pressKey
 import com.sloan.hestia.library.Episode
 import com.sloan.hestia.library.Jumps
 import com.sloan.hestia.library.Player
@@ -25,8 +26,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -50,6 +54,8 @@ data class LocalState(
     val upNext: List<UpNext> = emptyList(),
     val episodes: Map<String, List<Episode>> = emptyMap(),
     val player: Player? = null,
+    /** What follows the episode the player is on. */
+    val nextEpisode: Episode? = null,
     /** The last video this device started, for its artwork. */
     val startedVideo: Video? = null,
     val busyWith: String? = null,
@@ -82,6 +88,7 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
             local.update { it.copy(upNext = upNext) }
         }
         viewModelScope.launch { followPlayer() }
+        viewModelScope.launch { followEpisode() }
         viewModelScope.launch { jumps.follow { attempt(it) } }
     }
 
@@ -121,7 +128,12 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
         }
     }
 
+    /** Sends [call]. Going home also calls off whatever is still starting, so it doesn't open again. */
     fun press(call: ServiceCall) {
+        if (call == pressKey("HOME")) {
+            task?.cancel()
+            local.update { it.copy(busyWith = null) }
+        }
         viewModelScope.launch { attempt { services.home.call(call) } }
     }
 
@@ -137,6 +149,8 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
     fun togglePause() {
         if (!jumps.togglePause()) withPlayer { services.jellyfin.togglePause(it) }
     }
+
+    fun playNext(episode: Episode) = withPlayer { services.jellyfin.play(it, episode.id, episode.resumeAt) }
 
     fun stop() = withPlayer { services.jellyfin.stop(it) }
 
@@ -189,6 +203,15 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
             withTimeoutOrNull(wait) { libraryChanges.first { it != seen } }
         }
     }
+
+    private suspend fun followEpisode() =
+        local.map { it.player?.nowPlaying }.distinctUntilChangedBy { it?.itemId }.collectLatest { playing ->
+            local.update { it.copy(nextEpisode = null) }
+            if (playing == null) return@collectLatest
+            while (!attempt { services.jellyfin.episodeAfter(playing).let { next -> local.update { it.copy(nextEpisode = next) } } }) {
+                delay(LIBRARY_RETRY_INTERVAL)
+            }
+        }
 
     private suspend fun followPlayer() {
         while (true) {

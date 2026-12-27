@@ -36,12 +36,13 @@ Hestia runs the whole theater from one place: it wakes the projector, sets the r
 
 - **Pages:** Home, Movies, Shows, Anime, YouTube, Seerr, Remote and Lights. Remote opens by itself when something starts, and shows it beside the pad.
 - **Rooms:** Theater, Gaming and Office, picked at the top of every page and remembered by each device. A room shows only what it has: Gaming and Office have lights, and the pages above belong to the Theater.
+- **Home** opens on "Continue watching": half-watched films and episodes and the next episode of each series, last watched first.
 - **Modes:** Movie, PlayStation and Off, on Home. Off is on Remote too and takes two taps, because it happens once a night.
 - **Lights:** the Theater has its own and the Bar's. The Theater's and the Gaming area's have a switch at the top of every Theater page.
 - **The volume has a ceiling** (`MAX_VOLUME`), whatever the finger does.
 - **A finger wins over the device for two seconds,** so a dial never jumps back while the receiver catches up.
 - **After five minutes without a touch,** the app shows a sleep screen that keeps moving so nothing burns in.
-- **YouTube** allows 100 searches a day, has no home feed, Watch Later or history, and counts a video for the profile picked on the projector.
+- **YouTube** allows 100 searches a day, has no home feed, Watch Later or history, and counts a video for the profile picked on the projector. When it asks who's watching, Hestia opens the video again, which plays it as the last profile used.
 - **PlayStation** is only an input. The app can't launch games or show what is being played.
 - **Next:** the TVs in the bedroom and the living room.
 - **Undecided:** a kiosk mode for the tablet, music, and richer PlayStation support.

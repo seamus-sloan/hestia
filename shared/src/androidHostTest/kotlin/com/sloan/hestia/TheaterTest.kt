@@ -1,9 +1,11 @@
 package com.sloan.hestia
 
+import com.sloan.hestia.gear.Entity
 import com.sloan.hestia.gear.GOOGLE_TV_REMOTE
 import com.sloan.hestia.gear.Gear
 import com.sloan.hestia.gear.GearException
 import com.sloan.hestia.gear.Mode
+import com.sloan.hestia.gear.PROJECTOR_CAST
 import com.sloan.hestia.gear.RECEIVER
 import com.sloan.hestia.gear.ServiceCall
 import com.sloan.hestia.gear.WAKE_PROJECTOR
@@ -21,13 +23,24 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 private val openJellyfin = openLink("theater://jellyfin")
+private const val VIDEO = "https://www.youtube.com/watch?v=abc"
+
+private fun youTube(state: String, title: String = "") =
+    Entity(state, JsonObject(mapOf("app_name" to JsonPrimitive("YouTube"), "media_title" to JsonPrimitive(title))))
+
+private val offScreen = Entity("off", JsonObject(emptyMap()))
+private val unheard = Entity("unavailable", JsonObject(emptyMap()))
+private val zoo = youTube("playing", "Me at the zoo")
 
 /**
  * A theater whose projector wakes after [wakesNeeded] packets. Its Jellyfin app opens on request, and the server lists
  * it from the start when [listedWhileClosed], as a real one does after the projector sleeps. Plays sent before the app
- * has been opened [opensNeeded] times are lost.
+ * has been opened [opensNeeded] times are lost. Each opening of a video goes through the next list in [videoOpenings],
+ * and stays at the last thing it says.
  */
 private class FakeTheater(
     private var wakesNeeded: Int = 0,
@@ -35,6 +48,8 @@ private class FakeTheater(
     private val listedWhileClosed: Boolean = false,
     private var playing: NowPlaying? = null,
     private val failOn: ServiceCall? = null,
+    private val videoOpenings: List<List<Entity>> = listOf(listOf(zoo)),
+    private var cast: List<Entity> = listOf(offScreen),
 ) : Gear, ProjectorPlayer {
     val calls = mutableListOf<ServiceCall>()
     var wakes = 0
@@ -42,7 +57,11 @@ private class FakeTheater(
     var receiverSource = ""
     private val isOpen get() = playing != null || calls.count { it == openJellyfin } >= opensNeeded
 
-    override fun isOn(entityId: String) = entityId == GOOGLE_TV_REMOTE && wakesNeeded <= 0
+    override fun entity(entityId: String) = when (entityId) {
+        GOOGLE_TV_REMOTE -> Entity(if (wakesNeeded <= 0) "on" else "off", JsonObject(emptyMap()))
+        PROJECTOR_CAST -> cast.first().also { cast = cast.drop(1).ifEmpty { cast } }
+        else -> null
+    }
 
     override suspend fun call(call: ServiceCall) {
         if (call == failOn) throw GearException("projector_asleep")
@@ -52,6 +71,7 @@ private class FakeTheater(
             return
         }
         calls += call
+        if (call == openLink(VIDEO)) cast = videoOpenings[calls.count { it == call } - 1]
         if (call.entityId == RECEIVER) (call.data["source"] as? String)?.let { receiverSource = it }
     }
 
@@ -112,8 +132,49 @@ class TheaterTest : DescribeSpec({
         it("opens the address once the theater is ready") {
             runTest {
                 val fake = FakeTheater(wakesNeeded = 1)
-                theater(fake).watch("https://www.youtube.com/watch?v=abc")
-                fake.calls.take(4) shouldBe callsFor(Mode.Movie) + openLink("https://www.youtube.com/watch?v=abc")
+                theater(fake).watch(VIDEO)
+                fake.calls.take(4) shouldBe callsFor(Mode.Movie) + openLink(VIDEO)
+            }
+        }
+
+        mapOf(
+            "YouTube asks who's watching" to listOf(youTube("idle"), zoo, youTube("paused")),
+            "the home screen covers the video" to listOf(youTube("idle"), offScreen),
+        ).forEach { (what, says) ->
+            it("opens the video again when $what") {
+                runTest {
+                    val fake = FakeTheater(videoOpenings = listOf(says, listOf(zoo)))
+                    theater(fake).watch(VIDEO)
+                    fake.calls.count { it == openLink(VIDEO) } shouldBe 2
+                }
+            }
+        }
+
+        mapOf(
+            "is slow to load" to listOf(youTube("idle"), youTube("idle"), youTube("playing"), zoo),
+            "can't be seen for a minute after waking" to List(60) { unheard } + zoo,
+        ).forEach { (what, says) ->
+            it("opens a video once when it $what") {
+                runTest {
+                    val fake = FakeTheater(videoOpenings = listOf(says))
+                    theater(fake).watch(VIDEO)
+                    fake.calls.count { it == openLink(VIDEO) } shouldBe 1
+                }
+            }
+        }
+
+        it("opens a video once when it was already playing") {
+            runTest {
+                val fake = FakeTheater(cast = listOf(zoo))
+                theater(fake).watch(VIDEO)
+                fake.calls.count { it == openLink(VIDEO) } shouldBe 1
+            }
+        }
+
+        it("gives up on a video that never plays") {
+            runTest {
+                val fake = FakeTheater(videoOpenings = List(20) { listOf(offScreen) })
+                shouldThrow<GearException> { theater(fake).watch(VIDEO) }
             }
         }
     }

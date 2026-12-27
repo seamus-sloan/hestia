@@ -1,34 +1,32 @@
 package com.sloan.hestia.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sloan.hestia.TheaterState
@@ -47,16 +45,13 @@ private class Action(val label: String, val icon: ImageVector, val lit: Boolean 
 internal fun HomePage(state: TheaterState, viewModel: TheaterViewModel, goTo: (Page, String?) -> Unit) {
     val space = LocalSpace.current
     val local = state.local
-    var pickedId by rememberSaveable { mutableStateOf<String?>(null) }
-    val picked = local.upNext.find { it.itemId == pickedId } ?: local.upNext.firstOrNull()
-
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(space.gap + 4.dp)) {
-        picked?.let { item ->
-            val home = local.shelves.entries.find { (_, titles) -> titles.any { it.id == item.artId } }?.key
-            Lead(item, viewModel.backdropUrl(item.artId), { viewModel.play(item) }, home?.let { { goTo(it.page, item.artId) } })
+        if (local.upNext.isNotEmpty()) {
+            Heading("Continue watching", if (space == Space.Roomy) 28.sp else 26.sp)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(space.gap)) {
-                items(local.upNext, key = UpNext::itemId) {
-                    UpNextCard(it, viewModel.backdropUrl(it.artId), selected = it == item) { pickedId = it.itemId }
+                items(local.upNext, key = UpNext::itemId) { item ->
+                    val home = local.shelves.entries.find { (_, titles) -> titles.any { it.id == item.artId } }?.key
+                    UpNextCard(item, viewModel.backdropUrl(item.artId), { viewModel.play(item) }, home?.let { { goTo(it.page, item.artId) } })
                 }
             }
         }
@@ -89,50 +84,32 @@ private fun actions(state: TheaterState, viewModel: TheaterViewModel, goTo: (Pag
 
 private val Shelf.page get() = Page.valueOf(name)
 
-/** The picked title, large, with the button to carry on. */
+/** Something to carry on with. Its picture plays it, and its name opens its details. */
 @Composable
-private fun Lead(item: UpNext, artUrl: String, onResume: () -> Unit, onDetails: (() -> Unit)?) {
-    val space = LocalSpace.current
-    val words = @Composable { modifier: Modifier ->
-        Column(modifier, Arrangement.spacedBy(12.dp)) {
-            Heading(item.name, if (space == Space.Roomy) 58.sp else 34.sp)
-            Label(listOfNotNull(item.detail, item.left?.let { "${runtime(it)} left" }).joinToString(", "), size = 19.sp, maxLines = 2)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PillButton(if (item.resumeAt.isPositive()) "Resume" else "Play", onResume, Icons.Play)
-                onDetails?.let { PillButton("Details", it, lit = false) }
+private fun UpNextCard(item: UpNext, artUrl: String, onPlay: () -> Unit, onDetails: (() -> Unit)?) {
+    val width = when (LocalSpace.current) {
+        Space.Upright -> 268.dp
+        Space.Sideways -> 224.dp
+        Space.Roomy -> 264.dp
+    }
+    Column(Modifier.width(width), Arrangement.spacedBy(8.dp)) {
+        val shape = RoundedCornerShape(20.dp)
+        val play = "${if (item.left == null) "Play" else "Resume"} ${item.name}"
+        Art(artUrl, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(shape).clickable(role = Role.Button, onClick = onPlay), shape, play) {
+            Box(Modifier.align(Alignment.BottomStart).padding(14.dp).size(44.dp).clip(CircleShape).background(Hearth.SolidWell), Alignment.Center) {
+                Glyph(Icons.Play, null, 20.dp)
+            }
+            if (item.progress > 0) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(6.dp).background(Hearth.SolidWell)) {
+                Box(Modifier.fillMaxWidth(item.progress.coerceIn(0f, 1f)).fillMaxHeight().background(Hearth.Highlight))
             }
         }
-    }
-    if (space == Space.Upright) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Art(artUrl, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-            words(Modifier.fillMaxWidth())
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                .clickable(onDetails != null, "Details", Role.Button) { onDetails?.invoke() }.padding(horizontal = 4.dp),
+        ) {
+            Label(item.name, size = 18.sp)
+            Detail(listOfNotNull(item.left?.let { "${runtime(it)} left" } ?: "Next up", item.detail).joinToString(", "))
         }
-    } else {
-        Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
-            words(Modifier.weight(1f))
-            Art(artUrl, Modifier.height(if (space == Space.Roomy) 300.dp else 176.dp).aspectRatio(16f / 9f))
-        }
-    }
-}
-
-@Composable
-private fun UpNextCard(item: UpNext, artUrl: String, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
-    Art(
-        artUrl,
-        Modifier
-            .height(if (LocalSpace.current == Space.Roomy) 154.dp else 104.dp)
-            .aspectRatio(16f / 9f)
-            .then(if (selected) Modifier.border(4.dp, Hearth.Highlight, shape) else Modifier)
-            .clickable(role = Role.Tab, onClickLabel = "Pick", onClick = onClick)
-            .semantics { this.selected = selected },
-        shape,
-        item.name,
-    ) {
-        Box(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth(item.progress.coerceIn(0f, 1f)).height(6.dp).background(Hearth.Highlight),
-        )
     }
 }
 
