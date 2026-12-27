@@ -46,6 +46,8 @@ data class UpNext(
     val resumeAt: Duration = Duration.ZERO,
     /** How much has been watched, from 0 to 1. */
     val progress: Float = 0f,
+    /** When this, or its series, was last watched, in a form that sorts by time. Empty when unknown. */
+    val lastWatched: String = "",
 ) {
     /** How long until it ends, or null when it hasn't been started. */
     val left: Duration? get() = if (progress > 0) resumeAt * (1.0 / progress - 1) else null

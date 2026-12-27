@@ -84,29 +84,59 @@ class JellyfinClientTest : DescribeSpec({
     }
 
     describe("upNext") {
+        val arrietty = """{"Id":"m1","Name":"Arrietty","RunTimeTicks":60000000000,
+            "UserData":{"PlaybackPositionTicks":15000000000,"LastPlayedDate":"2026-12-20T20:00:00Z"}}"""
+
+        fun answers(halfWatched: String = "", nextEpisodes: String = "", watched: String = "", removed: String = "") {
+            listOf(halfWatched, nextEpisodes, watched).forEach { answer("""{"Items":[$it]}""") }
+            answer("""{"CustomPrefs":{"chromecastVersion":"stable","tvhome":null$removed}}""")
+        }
+
         it("puts what was watched last first and each series once") {
-            answer(
-                """{"Items":[{"Id":"m1","Name":"Arrietty","RunTimeTicks":60000000000,
-                    "UserData":{"PlaybackPositionTicks":15000000000,"LastPlayedDate":"2026-12-20T20:00:00Z"}},
-                    {"Id":"e12","Name":"Existence","SeriesName":"Ramparts","SeriesId":"s1","ParentIndexNumber":2,"IndexNumber":12,
-                    "UserData":{"LastPlayedDate":"2026-12-19T20:00:00Z"}}]}""",
-            )
-            answer(
-                """{"Items":[{"Id":"e20","Name":"Shadow","SeriesName":"Bleach","SeriesId":"s2","ParentIndexNumber":1,"IndexNumber":20},
+            answers(
+                """$arrietty,{"Id":"e12","Name":"Existence","SeriesName":"Ramparts","SeriesId":"s1","ParentIndexNumber":2,"IndexNumber":12,
+                    "RunTimeTicks":12000000000,"UserData":{"PlaybackPositionTicks":3000000000,"LastPlayedDate":"2026-12-19T20:00:00Z"}}""",
+                """{"Id":"e20","Name":"Shadow","SeriesName":"Bleach","SeriesId":"s2","ParentIndexNumber":1,"IndexNumber":20},
                     {"Id":"e12","Name":"Existence","SeriesName":"Ramparts","SeriesId":"s1"},
-                    {"Id":"e7","Name":"Spider","SeriesName":"Dororo","SeriesId":"s3","ParentIndexNumber":1,"IndexNumber":7}]}""",
-            )
-            answer(
-                """{"Items":[{"Id":"e19","Name":"Ichigo","SeriesId":"s2","UserData":{"LastPlayedDate":"2026-12-21T20:00:00Z"}},
+                    {"Id":"e7","Name":"Spider","SeriesName":"Dororo","SeriesId":"s3","ParentIndexNumber":1,"IndexNumber":7}""",
+                """{"Id":"e19","Name":"Ichigo","SeriesId":"s2","UserData":{"LastPlayedDate":"2026-12-21T20:00:00Z"}},
                     {"Id":"e18","Name":"Reunion","SeriesId":"s2","UserData":{"LastPlayedDate":"2026-11-01T20:00:00Z"}},
-                    {"Id":"e11","Name":"Thaw","SeriesId":"s1","UserData":{"LastPlayedDate":"2026-12-18T20:00:00Z"}}]}""",
+                    {"Id":"e11","Name":"Thaw","SeriesId":"s1","UserData":{"LastPlayedDate":"2026-12-18T20:00:00Z"}}""",
             )
 
             jellyfin.upNext() shouldBe listOf(
-                UpNext("e20", artId = "s2", name = "Bleach", detail = "S1 E20, Shadow"),
-                UpNext("m1", artId = "m1", name = "Arrietty", resumeAt = 25.minutes, progress = 0.25f),
-                UpNext("e12", artId = "s1", name = "Ramparts", detail = "S2 E12, Existence"),
+                UpNext("e20", artId = "s2", name = "Bleach", detail = "S1 E20, Shadow", lastWatched = "2026-12-21T20:00:00Z"),
+                UpNext("m1", artId = "m1", name = "Arrietty", resumeAt = 25.minutes, progress = 0.25f, lastWatched = "2026-12-20T20:00:00Z"),
+                UpNext("e12", "s1", "Ramparts", "S2 E12, Existence", 5.minutes, 0.25f, "2026-12-19T20:00:00Z"),
                 UpNext("e7", artId = "s3", name = "Dororo", detail = "S1 E7, Spider"),
+            )
+        }
+
+        it("leaves out what was barely started") {
+            answers("""{"Id":"m2","Name":"Kraken","UserData":{"PlaybackPositionTicks":1190000000,"LastPlayedDate":"2026-12-26T20:00:00Z"}},$arrietty""")
+            jellyfin.upNext().map(UpNext::name) shouldBe listOf("Arrietty")
+        }
+
+        listOf("2026-12-20T20:00:00Z" to emptyList(), "2026-12-19T20:00:00Z" to listOf("Arrietty")).forEach { (removedAt, shown) ->
+            it("shows $shown when it was last watched on December 20 and removed after $removedAt") {
+                answers(arrietty, removed = ""","m1":"$removedAt"""")
+                jellyfin.upNext().map(UpNext::name) shouldBe shown
+            }
+        }
+    }
+
+    describe("removeUpNext") {
+        it("remembers it beside what was removed before") {
+            answer("""{"CustomPrefs":{"tvhome":null,"s1":"2026-12-01T20:00:00Z"}}""")
+            answer("")
+            jellyfin.removeUpNext(UpNext("m1", artId = "m1", name = "Arrietty", lastWatched = "2026-12-20T20:00:00Z"))
+
+            server.takeRequest()
+            val request = server.takeRequest()
+            request.method shouldBe "POST"
+            request.url.encodedPath shouldBe "/DisplayPreferences/continue-watching"
+            Json.parseToJsonElement(request.body!!.utf8()) shouldBe Json.parseToJsonElement(
+                """{"CustomPrefs":{"s1":"2026-12-01T20:00:00Z","m1":"2026-12-20T20:00:00Z"}}""",
             )
         }
     }

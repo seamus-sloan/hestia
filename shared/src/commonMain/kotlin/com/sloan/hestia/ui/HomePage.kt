@@ -22,6 +22,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,7 +55,14 @@ internal fun HomePage(state: TheaterState, viewModel: TheaterViewModel, goTo: (P
             LazyRow(horizontalArrangement = Arrangement.spacedBy(space.gap)) {
                 items(local.upNext, key = UpNext::itemId) { item ->
                     val home = local.shelves.entries.find { (_, titles) -> titles.any { it.id == item.artId } }?.key
-                    UpNextCard(item, viewModel.backdropUrl(item.artId), { viewModel.play(item) }, home?.let { { goTo(it.page, item.artId) } })
+                    val playing = item.itemId == local.player?.nowPlaying?.itemId
+                    UpNextCard(
+                        item,
+                        viewModel.backdropUrl(item.artId),
+                        onPlay = { if (playing) goTo(Page.Remote, null) else viewModel.play(item) },
+                        onDetails = home?.let { { goTo(it.page, item.artId) } },
+                        onRemove = { viewModel.remove(item) },
+                    )
                 }
             }
         }
@@ -86,7 +97,7 @@ private val Shelf.page get() = Page.valueOf(name)
 
 /** Something to carry on with. Its picture plays it, and its name opens its details. */
 @Composable
-private fun UpNextCard(item: UpNext, artUrl: String, onPlay: () -> Unit, onDetails: (() -> Unit)?) {
+private fun UpNextCard(item: UpNext, artUrl: String, onPlay: () -> Unit, onDetails: (() -> Unit)?, onRemove: () -> Unit) {
     val width = when (LocalSpace.current) {
         Space.Upright -> 268.dp
         Space.Sideways -> 224.dp
@@ -103,12 +114,29 @@ private fun UpNextCard(item: UpNext, artUrl: String, onPlay: () -> Unit, onDetai
                 Box(Modifier.fillMaxWidth(item.progress.coerceIn(0f, 1f)).fillMaxHeight().background(Hearth.Highlight))
             }
         }
-        Column(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
-                .clickable(onDetails != null, "Details", Role.Button) { onDetails?.invoke() }.padding(horizontal = 4.dp),
-        ) {
-            Label(item.name, size = 18.sp)
-            Detail(listOfNotNull(item.left?.let { "${runtime(it)} left" } ?: "Next up", item.detail).joinToString(", "))
+        Row {
+            Column(
+                Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                    .clickable(onDetails != null, "Details", Role.Button) { onDetails?.invoke() }.padding(horizontal = 4.dp),
+            ) {
+                Label(item.name, size = 18.sp)
+                Detail(listOfNotNull(item.left?.let { "${runtime(it)} left" } ?: "Next up", item.detail).joinToString(", "))
+            }
+            RemoveMenu(item.name, onRemove)
+        }
+    }
+}
+
+@Composable
+private fun RemoveMenu(name: String, onRemove: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(Icons.More, "More for $name", { open = true }, Modifier.size(48.dp))
+        Menu(open, { open = false }) {
+            MenuChoice("Remove from this list", selected = false) {
+                open = false
+                onRemove()
+            }
         }
     }
 }

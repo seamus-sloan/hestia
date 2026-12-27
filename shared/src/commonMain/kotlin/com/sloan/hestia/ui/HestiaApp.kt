@@ -28,7 +28,7 @@ import io.ktor.client.HttpClient
 
 /** The whole app. Asks for whatever sign-in [store] is missing, then shows the theater. */
 @Composable
-fun HestiaApp(store: CredentialStore) = TheaterTheme {
+fun HestiaApp(store: CredentialStore, volumeButtons: VolumeButtons = VolumeButtons()) = TheaterTheme {
     val http = remember { theaterHttp() }
     var credentials by remember { mutableStateOf(store.load()) }
     fun keep(change: Credentials.() -> Credentials) {
@@ -54,6 +54,7 @@ fun HestiaApp(store: CredentialStore) = TheaterTheme {
                     homeAssistant = { keep { copy(homeAssistantToken = null) } },
                     jellyfin = { keep { copy(jellyfinToken = null) } },
                 ),
+                volumeButtons = volumeButtons,
                 requests = { Requests(http, credentials.seerrCookie, jellyfinToken) { keep { copy(seerrCookie = it) } } },
                 youTube = { onPlay ->
                     YouTubePage(http, credentials.youTube, { keep { copy(youTube = it) } }, onPlay)

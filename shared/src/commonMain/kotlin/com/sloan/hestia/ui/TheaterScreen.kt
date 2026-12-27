@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -25,7 +26,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -39,7 +42,9 @@ import com.sloan.hestia.gear.Mode
 import com.sloan.hestia.gear.RECEIVER
 import com.sloan.hestia.gear.Room
 import com.sloan.hestia.gear.YouTube
+import com.sloan.hestia.gear.setVolume
 import com.sloan.hestia.library.Shelf
+import com.sloan.hestia.playing
 import com.sloan.hestia.youtube.Video
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.minutes
@@ -70,6 +75,12 @@ private fun spaceFor(width: Dp, height: Dp) = when {
     else -> Space.Roomy
 }
 
+/** A phone's own volume buttons. They turn the theater's volume while [turn] is set, and the phone's when it isn't. */
+class VolumeButtons {
+    /** Turns the volume by a number of steps, down when it is negative. */
+    var turn: ((Int) -> Unit)? = null
+}
+
 /** What to do when a server no longer takes this device's sign-in. */
 internal class SignInAgain(val homeAssistant: () -> Unit, val jellyfin: () -> Unit)
 
@@ -79,12 +90,14 @@ internal val TheaterState.volume: Int get() = ((entities[RECEIVER]?.number("volu
 private fun TheaterState.brightnessIn(room: Room) = room.lights.map { entities[it.id].brightness() }.average().toFloat() / 100
 
 /** The whole of a [room] on one screen. [requests] fills the Seerr page, and [youTube] its own with what to do on play. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun TheaterScreen(
     room: Room,
     goToRoom: (Room) -> Unit,
     viewModel: TheaterViewModel,
     signIn: SignInAgain,
+    volumeButtons: VolumeButtons,
     requests: @Composable () -> Unit,
     youTube: @Composable (onPlay: (Video) -> Unit) -> Unit,
 ) {
@@ -96,15 +109,24 @@ internal fun TheaterScreen(
     var asleep by remember { mutableStateOf(false) }
     val onScreen = state.onScreen(viewModel).takeIf { room == Room.Theater }
     val showing = onScreen != null
+    val volume = rememberDialState(state.volume, MAX_VOLUME) { viewModel.turnDial(setVolume(it)) }
+    val hasVolume = room == Room.Theater && state.entities[RECEIVER]?.state == "on"
 
     fun goTo(next: Page, title: String? = null) {
         page = next
         openTitle = title
     }
 
+    DisposableEffect(hasVolume, volume) {
+        if (hasVolume) volumeButtons.turn = { volume.moveTo(volume.shown + it) }
+        onDispose { volumeButtons.turn = null }
+    }
     LaunchedEffect(room, showing) {
         if (showing && !wasShowing) page = Page.Remote
         wasShowing = showing
+    }
+    LaunchedEffect(state.playing == null) {
+        if (state.playing == null) viewModel.answerSwitch(false)
     }
     LaunchedEffect(touches) {
         asleep = false
@@ -126,7 +148,7 @@ internal fun TheaterScreen(
                 loudness = if (room == Room.Theater) state.volume.coerceAtMost(MAX_VOLUME) / MAX_VOLUME.toFloat() else state.brightnessIn(room),
                 shade = if (onScreen?.paused == false) DIMMED_FOR_FILM else 0f,
             )
-            Frame(room, goToRoom, state, viewModel, page, onScreen, ::goTo, signIn) {
+            Frame(room, goToRoom, state, viewModel, volume, page, onScreen, ::goTo, signIn) {
                 when (it) {
                     Page.Home -> HomePage(state, viewModel, ::goTo)
                     Page.Movies, Page.Shows, Page.Anime -> {
@@ -138,6 +160,11 @@ internal fun TheaterScreen(
                     Page.Remote -> RemotePage(onScreen, viewModel) { viewModel.switchTo(Mode.Off) }
                     Page.Lights -> LightsPage(room.lights, state.entities, viewModel::turnDial, viewModel::press)
                 }
+            }
+            val playing = state.playing
+            state.local.switch?.takeIf { playing != null }?.let { switch ->
+                BackHandler { viewModel.answerSwitch(false) }
+                SwitchQuestion(playing.orEmpty(), switch.to, viewModel::answerSwitch)
             }
             AnimatedVisibility(asleep, enter = fadeIn(tween(900)), exit = fadeOut()) {
                 Box(Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }) {
@@ -160,6 +187,7 @@ private fun Frame(
     goToRoom: (Room) -> Unit,
     state: TheaterState,
     viewModel: TheaterViewModel,
+    volume: DialState,
     page: Page,
     onScreen: OnScreen?,
     goTo: (Page) -> Unit,
@@ -172,12 +200,12 @@ private fun Frame(
         Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = space.margin, vertical = space.gap),
         Arrangement.spacedBy(space.gap),
     ) {
-        if (!typing || space != Space.Sideways) TopBar(room, goToRoom, state, viewModel, onScreen.takeIf { page != Page.Remote }) { goTo(Page.Remote) }
+        if (!typing || space != Space.Sideways) TopBar(room, goToRoom, state, viewModel, volume, onScreen.takeIf { page != Page.Remote }) { goTo(Page.Remote) }
         Status(state, viewModel::dismissProblem, signIn)
         Crossfade(page, Modifier.weight(1f), tween(180), label = "page", content = content)
         if (room == Room.Theater && state.local.busyWith == null && state.youTube is YouTube.WhoIsWatching) WhoIsWatching(viewModel::press)
         if (!typing && room.pages.size > 1) {
-            if (space == Space.Upright) VolumePill(state, viewModel, Modifier.fillMaxWidth())
+            if (space == Space.Upright) VolumePill(state, viewModel, volume, Modifier.fillMaxWidth())
             Dock(room.pages, page) { goTo(it) }
         }
     }

@@ -6,10 +6,13 @@ import com.sloan.hestia.gear.Entity
 import com.sloan.hestia.gear.GearException
 import com.sloan.hestia.gear.Link
 import com.sloan.hestia.gear.Mode
+import com.sloan.hestia.gear.PROJECTOR_CAST
 import com.sloan.hestia.gear.ServiceCall
+import com.sloan.hestia.gear.YouTube
 import com.sloan.hestia.gear.followDial
 import com.sloan.hestia.gear.gap
 import com.sloan.hestia.gear.pressKey
+import com.sloan.hestia.gear.toYouTube
 import com.sloan.hestia.library.Episode
 import com.sloan.hestia.library.Jumps
 import com.sloan.hestia.library.Player
@@ -30,6 +33,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -48,6 +52,13 @@ data class TheaterState(
     val local: LocalState = LocalState(),
 )
 
+/** Returns the name of the film or video on screen, or null when there is none. */
+val TheaterState.playing: String?
+    get() = local.player?.nowPlaying?.title ?: (entities[PROJECTOR_CAST]?.toYouTube() as? YouTube.Video)?.title
+
+/** What a tap would replace what's playing with, if whoever tapped means it. */
+class Switch(val to: String, val start: () -> Unit)
+
 /** What this device knows that Home Assistant doesn't. */
 data class LocalState(
     val shelves: Map<Shelf, List<Title>> = emptyMap(),
@@ -58,6 +69,7 @@ data class LocalState(
     val nextEpisode: Episode? = null,
     /** The last video this device started, for its artwork. */
     val startedVideo: Video? = null,
+    val switch: Switch? = null,
     val busyWith: String? = null,
     val problem: String? = null,
     /** Jellyfin no longer takes this device's sign-in. */
@@ -95,29 +107,46 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
     fun posterUrl(itemId: String) = services.jellyfin.posterUrl(itemId)
     fun backdropUrl(itemId: String) = services.jellyfin.backdropUrl(itemId)
 
-    fun switchTo(mode: Mode) = runTask(
-        when (mode) {
-            Mode.Movie -> "Getting the projector ready"
-            Mode.PlayStation -> "Switching to PlayStation"
-            Mode.Off -> "Turning everything off"
-        },
-    ) { services.theater.switchTo(mode) }
-
-    fun play(movie: Title) = runTask("Starting ${movie.name}") { services.theater.play(movie.id, movie.resumeAt) }
-
-    fun play(series: Title, episode: Episode) =
-        runTask("Starting ${series.name} ${episode.label}") { services.theater.play(episode.id, episode.resumeAt) }
-
-    fun play(upNext: UpNext) =
-        runTask("Starting ${upNext.name}") { services.theater.play(upNext.itemId, upNext.resumeAt) }
-
-    fun play(video: Video) {
-        local.update { it.copy(startedVideo = video) }
-        runTask("Starting ${video.title}") { services.theater.watch(video.address) }
+    fun switchTo(mode: Mode) = when (mode) {
+        Mode.Movie -> askFirst("the home screen") { runTask("Getting the projector ready") { services.theater.switchTo(mode) } }
+        Mode.PlayStation -> askFirst("PlayStation") { runTask("Switching to PlayStation") { services.theater.switchTo(mode) } }
+        Mode.Off -> runTask("Turning everything off") { services.theater.switchTo(mode) }
     }
 
-    fun playTrailer(name: String, address: String) =
-        runTask("Starting the trailer for $name") { services.theater.watch(address) }
+    fun play(movie: Title) = start(movie.name) { services.theater.play(movie.id, movie.resumeAt) }
+
+    fun play(series: Title, episode: Episode) =
+        start("${series.name} ${episode.label}") { services.theater.play(episode.id, episode.resumeAt) }
+
+    fun play(upNext: UpNext) = start(upNext.name) { services.theater.play(upNext.itemId, upNext.resumeAt) }
+
+    fun play(video: Video) = start(video.title) {
+        local.update { it.copy(startedVideo = video) }
+        services.theater.watch(video.address)
+    }
+
+    fun playTrailer(name: String, address: String) = start("the trailer for $name") { services.theater.watch(address) }
+
+    private fun start(name: String, block: suspend () -> Unit) = askFirst(name) { runTask("Starting $name", block) }
+
+    /** Runs [start] at once, or asks first when it would end what's playing. */
+    private fun askFirst(to: String, start: () -> Unit) =
+        if (state.value.playing == null) start() else local.update { it.copy(switch = Switch(to, start)) }
+
+    /** Answers the question a tap raised while something was playing. */
+    fun answerSwitch(yes: Boolean) {
+        val switch = local.getAndUpdate { it.copy(switch = null) }.switch
+        if (yes) switch?.start?.invoke()
+    }
+
+    /** Takes [item] off the list of things to carry on with until it is watched again. */
+    fun remove(item: UpNext) {
+        local.update { it.copy(upNext = it.upNext - item) }
+        viewModelScope.launch {
+            attempt { services.jellyfin.removeUpNext(item) }
+            libraryChanges.update { it + 1 }
+        }
+    }
 
     fun loadEpisodes(series: Title) {
         viewModelScope.launch {

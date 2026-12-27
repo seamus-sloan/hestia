@@ -14,6 +14,7 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.appendPathSegments
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.io.IOException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -26,6 +27,12 @@ import kotlinx.serialization.json.putJsonObject
 private const val TICKS_PER_MICROSECOND = 10L
 private const val CAPTIONS_OFF = -1
 private const val UP_NEXT_LIMIT = 10
+
+/** How many to ask for, so that enough are left after some are left out. */
+private const val UP_NEXT_CANDIDATES = "30"
+
+/** Anything watched for less than this was a wrong pick or a quick look. */
+private val BARELY_STARTED = 2.minutes
 
 /** How many watched episodes to look through for when each series was last watched. */
 private const val WATCHED_LIMIT = "100"
@@ -76,11 +83,11 @@ class JellyfinClient(private val http: HttpClient, private val server: String, p
         val halfWatched = items {
             appendPathSegments("UserItems", "Resume")
             parameters.append("mediaTypes", "Video")
-            parameters.append("limit", UP_NEXT_LIMIT.toString())
-        }
+            parameters.append("limit", UP_NEXT_CANDIDATES)
+        }.filter { ticks(it.userData.positionTicks) >= BARELY_STARTED }
         val nextEpisodes = items {
             appendPathSegments("Shows", "NextUp")
-            parameters.append("limit", UP_NEXT_LIMIT.toString())
+            parameters.append("limit", UP_NEXT_CANDIDATES)
         }
         val watched = items {
             appendPathSegments("Items")
@@ -91,11 +98,27 @@ class JellyfinClient(private val http: HttpClient, private val server: String, p
             parameters.append("sortOrder", "Descending")
             parameters.append("limit", WATCHED_LIMIT)
         }.distinctBy(ItemDto::seriesId).associate { it.seriesId to it.userData.lastPlayed }
-        return (halfWatched.map { it to it.userData.lastPlayed } + nextEpisodes.map { it to watched[it.seriesId] })
-            .sortedByDescending { (_, lastPlayed) -> lastPlayed.orEmpty() }
-            .map { (item, _) -> item.toUpNext() }
+        val removed = removedUpNext()
+        return (halfWatched.map { it.toUpNext(it.userData.lastPlayed) } + nextEpisodes.map { it.toUpNext(watched[it.seriesId]) })
+            .sortedByDescending(UpNext::lastWatched)
             .distinctBy(UpNext::artId)
+            .filterNot { item -> removed[item.artId]?.let { item.lastWatched <= it } == true }
             .take(UP_NEXT_LIMIT)
+    }
+
+    /** Leaves [item] out of [upNext] on every device until it is watched again. Its place and history stay as they are. */
+    suspend fun removeUpNext(item: UpNext) {
+        val removed = removedUpNext() + (item.artId to item.lastWatched)
+        post(buildJsonObject { putJsonObject("CustomPrefs") { removed.forEach { (id, lastWatched) -> put(id, lastWatched) } } }) { removals() }
+    }
+
+    /** Returns when each removed item had last been watched, by the id of its artwork. */
+    private suspend fun removedUpNext(): Map<String, String> =
+        json.decodeFromString<PreferencesDto>(get { removals() }).custom.mapNotNull { (id, value) -> value?.let { id to it } }.toMap()
+
+    private fun URLBuilder.removals() {
+        appendPathSegments("DisplayPreferences", "continue-watching")
+        parameters.append("client", "hestia")
     }
 
     /** Approves another device's Quick Connect [code], which signs it in as this user. */
@@ -200,13 +223,14 @@ private class ItemDto(
         genres = genres,
     )
 
-    fun toUpNext() = UpNext(
+    fun toUpNext(lastWatched: String?) = UpNext(
         itemId = id,
         artId = seriesId ?: id,
         name = seriesName ?: name,
         detail = seriesName?.let { episodeLabel(season, number, name) },
         resumeAt = ticks(userData.positionTicks),
         progress = if (runTimeTicks == null) 0f else userData.positionTicks.toFloat() / runTimeTicks,
+        lastWatched = lastWatched.orEmpty(),
     )
 
     fun toEpisode() = Episode(
@@ -220,6 +244,9 @@ private class ItemDto(
         resumeAt = ticks(userData.positionTicks),
     )
 }
+
+@Serializable
+private class PreferencesDto(@SerialName("CustomPrefs") val custom: Map<String, String?> = emptyMap())
 
 @Serializable
 private class TrailerDto(@SerialName("Url") val url: String? = null)

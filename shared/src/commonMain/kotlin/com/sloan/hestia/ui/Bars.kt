@@ -2,13 +2,16 @@ package com.sloan.hestia.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -30,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -52,7 +56,6 @@ import com.sloan.hestia.gear.ServiceCall
 import com.sloan.hestia.gear.pressKey
 import com.sloan.hestia.gear.setLight
 import com.sloan.hestia.gear.setMuted
-import com.sloan.hestia.gear.setVolume
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -98,6 +101,7 @@ internal fun TopBar(
     goToRoom: (Room) -> Unit,
     state: TheaterState,
     viewModel: TheaterViewModel,
+    volume: DialState,
     onScreen: OnScreen?,
     openPlaying: () -> Unit,
 ) {
@@ -115,7 +119,7 @@ internal fun TopBar(
                 }
                 Box(Modifier.weight(1f)) { if (onScreen != null && !upright) PlayingPill(onScreen, openPlaying) }
                 RoomMenu(room, goToRoom)
-                if (!upright && room == Room.Theater) VolumePill(state, viewModel)
+                if (!upright && room == Room.Theater) VolumePill(state, viewModel, volume)
             }
             if (onScreen != null && upright) PlayingPill(onScreen, openPlaying, Modifier.fillMaxWidth())
         }
@@ -220,9 +224,8 @@ internal fun MenuChoice(label: String, selected: Boolean, onClick: () -> Unit) =
 
 /** The receiver's volume. Tapping the number mutes, and dragging it sideways turns the volume. */
 @Composable
-internal fun VolumePill(state: TheaterState, viewModel: TheaterViewModel, modifier: Modifier = Modifier) {
+internal fun VolumePill(state: TheaterState, viewModel: TheaterViewModel, dial: DialState, modifier: Modifier = Modifier) {
     val muted = state.entities[RECEIVER]?.flag("is_volume_muted") == true
-    val dial = rememberDialState(state.volume, MAX_VOLUME) { viewModel.turnDial(setVolume(it)) }
     Row(modifier.height(LocalSpace.current.bar).clip(CircleShape).background(Hearth.Well), verticalAlignment = Alignment.CenterVertically) {
         IconButton(Icons.Minus, "Volume down", { dial.moveTo(dial.shown - 1) })
         Row(
@@ -305,6 +308,26 @@ internal fun Status(state: TheaterState, onDismiss: () -> Unit, signIn: SignInAg
         size = 16.sp,
         maxLines = 2,
     )
+}
+
+/** Asks whether to end what's [playing] for something else, so a stray tap can't. Tapping anywhere else keeps it. */
+@Composable
+internal fun SwitchQuestion(playing: String, to: String, answer: (Boolean) -> Unit) = Box(
+    Modifier.fillMaxSize().background(Hearth.SolidWell.copy(alpha = 0.7f)).clickable(null, null, onClickLabel = "Keep watching") { answer(false) },
+    Alignment.Center,
+) {
+    Column(
+        Modifier.padding(24.dp).widthIn(max = 460.dp).clip(RoundedCornerShape(30.dp)).background(Hearth.Raised)
+            .pointerInput(Unit) { detectTapGestures {} }.padding(24.dp),
+        Arrangement.spacedBy(8.dp),
+    ) {
+        Heading("Switch to $to?", 26.sp, maxLines = 3)
+        Detail("$playing will stop", maxLines = 2)
+        FlowRow(Modifier.padding(top = 12.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp)) {
+            PillButton("Switch", { answer(true) })
+            PillButton("Keep watching", { answer(false) }, lit = false)
+        }
+    }
 }
 
 /** YouTube asks for a profile before the first video, and the projector's own remote may be across the room. */

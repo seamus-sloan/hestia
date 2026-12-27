@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -37,7 +40,7 @@ private class RemoteKey(val label: String, val icon: ImageVector, val call: Serv
 
 private val Moves = listOf(
     RemoteKey("Back", Icons.Back, pressKey("BACK")),
-    RemoteKey("Home", Icons.Home, pressKey("HOME")),
+    RemoteKey("TV home", Icons.Home, pressKey("HOME")),
     RemoteKey("Play or pause", Icons.PlayPause, pressKey("MEDIA_PLAY_PAUSE")),
 )
 private val Apps = listOf(
@@ -129,7 +132,13 @@ private fun Block(label: String, icon: ImageVector, modifier: Modifier, onClick:
     Pressable(onClick, modifier.fillMaxSize(), shape = RoundedCornerShape(28.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Glyph(icon, null, 28.dp)
-            Label(label)
+            Text(
+                label,
+                Modifier.padding(horizontal = 6.dp),
+                autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 17.sp),
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
         }
     }
 

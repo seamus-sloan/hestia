@@ -207,11 +207,14 @@ Calm until they matter.
 
 ### Cards / Containers
 - **Posters** are 2:3 and show their title until the picture arrives. A badge is a Solid Well pill along the bottom.
-- **Continue watching cards** are 16:9 with the name and what is left under them, and progress as a 6dp Highlight line along the bottom. The picture plays, and the name opens the details.
+- **Continue watching cards** are 16:9 with the name and what is left under them, and progress as a 6dp Highlight line along the bottom. The picture plays, the name opens the details, and three dots open a menu to remove it.
 - **Lights and series** sit in a Well. Containers have no borders.
 
 ### Inputs / Fields
 - **Style:** a 48dp Well with the hint in Apricot inside it and an Ember cursor.
+
+### Questions
+Only something that would end the film asks first. A Raised card over a dimmed page names what starts and what stops, with the change lit. A tap beside it keeps the film on.
 
 ### Navigation
 - **The dock:** one Well with eight equal tabs. The current one is lit, and the others have no background.
