@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,6 +43,7 @@ import com.sloan.hestia.gear.Room
 import com.sloan.hestia.gear.Tv
 import com.sloan.hestia.gear.YouTube
 import com.sloan.hestia.library.Shelf
+import com.sloan.hestia.picture
 import com.sloan.hestia.playing
 import com.sloan.hestia.youTube
 import com.sloan.hestia.youtube.Video
@@ -207,7 +209,12 @@ private fun Frame(
         Crossfade(page, Modifier.weight(1f), tween(180), label = "page", content = content)
         if (room.tv != null && state.local.busyWith == null && state.youTube is YouTube.WhoIsWatching) WhoIsWatching(viewModel::press)
         if (!typing && room.pages.size > 1) {
-            if (space == Space.Upright) VolumePill(state, viewModel, volume, Modifier.fillMaxWidth())
+            if (space == Space.Upright) {
+                Row(horizontalArrangement = Arrangement.spacedBy(space.gap)) {
+                    VolumePill(state, viewModel, volume, Modifier.weight(1f))
+                    if (room == Room.Theater) state.picture?.let { PictureMenu(it, viewModel::setPicture, named = false) }
+                }
+            }
             Dock(room.pages, page) { goTo(it) }
         }
     }

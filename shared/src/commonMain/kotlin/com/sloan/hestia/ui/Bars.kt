@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -49,11 +50,13 @@ import com.sloan.hestia.gear.Key
 import com.sloan.hestia.gear.Lights
 import com.sloan.hestia.gear.Link
 import com.sloan.hestia.gear.Mode
-import com.sloan.hestia.gear.PictureMode
+import com.sloan.hestia.gear.Picture
 import com.sloan.hestia.gear.RECEIVER
 import com.sloan.hestia.gear.Room
 import com.sloan.hestia.gear.Tv
+import com.sloan.hestia.gear.pictureLabel
 import com.sloan.hestia.gear.setLight
+import com.sloan.hestia.picture
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -105,20 +108,22 @@ internal fun TopBar(
     openPlaying: () -> Unit,
 ) {
     val upright = LocalSpace.current == Space.Upright
+    val hasLamps = room == Room.Theater
     BoxWithConstraints {
         val showsClock = maxWidth >= if (onScreen == null) 860.dp else 1_000.dp
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(if (upright) 6.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (showsClock) Heading(rememberClock(), 30.sp, Modifier.padding(start = 8.dp, end = 10.dp), maxLines = 1)
-                if (room == Room.Theater) {
+                if (hasLamps) {
                     EVERYDAY_LIGHTS.forEach { lights ->
                         val on = state.entities[lights.id]?.state == "on"
                         Lamp(lights.name, on) { viewModel.press(setLight(lights.id, !on)) }
                     }
                 }
-                state.local.picture?.let { PillMenu(it, PictureMode.entries, Icons.Tv, "Change the picture", viewModel::switchTo) }
+                if (!hasLamps) state.picture?.let { PictureMenu(it, viewModel::setPicture, named = true) }
                 Box(Modifier.weight(1f)) { if (onScreen != null && !upright) PlayingPill(onScreen, openPlaying) }
                 RoomMenu(room, goToRoom)
+                if (!upright && hasLamps) state.picture?.let { PictureMenu(it, viewModel::setPicture, named = false) }
                 if (!upright && room.tv != null) VolumePill(state, viewModel, volume)
             }
             if (onScreen != null && upright) PlayingPill(onScreen, openPlaying, Modifier.fillMaxWidth())
@@ -164,23 +169,39 @@ private fun PlayingPill(onScreen: OnScreen, onClick: () -> Unit, modifier: Modif
 /** Which room this device is in. The rest of the app follows it. */
 @Composable
 internal fun RoomMenu(current: Room, onSelect: (Room) -> Unit) =
-    PillMenu(current, Room.entries, Icons.Door.takeIf { LocalSpace.current != Space.Upright }, "Change room", onSelect)
+    PillMenu(current.name, Room.entries.map(Room::name), Icons.Door.takeIf { LocalSpace.current != Space.Upright }, "Change room") { onSelect(Room.valueOf(it)) }
+
+/** How the screen shows its picture. It says which mode that is only when it is [named], where there is room for it. */
+@Composable
+internal fun PictureMenu(picture: Picture, onSelect: (String) -> Unit, named: Boolean) = if (named) {
+    PillMenu(picture.mode, picture.choices, Icons.Picture, "Change the picture", onSelect)
+} else {
+    ChoiceMenu(picture.mode, picture.choices, onSelect) { open ->
+        Pressable(open, Modifier.size(LocalSpace.current.bar), role = Role.DropdownList) { Glyph(Icons.Picture, "Picture, ${pictureLabel(picture.mode)}", 22.dp) }
+    }
+}
 
 /** A pill that says which of [choices] is [current], and opens them all. */
 @Composable
-internal fun <T : Enum<T>> PillMenu(current: T, choices: List<T>, icon: ImageVector?, label: String, onSelect: (T) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        Pressable({ open = true }, Modifier.height(LocalSpace.current.bar), role = Role.DropdownList, label = label) {
+private fun PillMenu(current: String, choices: List<String>, icon: ImageVector?, label: String, onSelect: (String) -> Unit) =
+    ChoiceMenu(current, choices, onSelect) { open ->
+        Pressable(open, Modifier.height(LocalSpace.current.bar), role = Role.DropdownList, label = label) {
             Row(Modifier.padding(start = 16.dp, end = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                 icon?.let { Glyph(it, null, 22.dp) }
-                Label(current.name)
+                Label(pictureLabel(current))
                 Glyph(Icons.Down, null, 20.dp)
             }
         }
+    }
+
+@Composable
+private fun ChoiceMenu(current: String, choices: List<String>, onSelect: (String) -> Unit, button: @Composable (open: () -> Unit) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        button { open = true }
         Menu(open, { open = false }) {
             choices.forEach { choice ->
-                MenuChoice(choice.name, selected = choice == current) {
+                MenuChoice(pictureLabel(choice), selected = choice == current) {
                     open = false
                     onSelect(choice)
                 }

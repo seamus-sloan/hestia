@@ -28,6 +28,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -66,6 +67,7 @@ class Entity(val state: String, private val attributes: JsonObject, val changedA
     fun number(name: String): Double? = primitive(name)?.doubleOrNull
     fun text(name: String): String? = primitive(name)?.contentOrNull
     fun flag(name: String): Boolean = primitive(name)?.booleanOrNull == true
+    fun texts(name: String): List<String> = (attributes[name] as? JsonArray).orEmpty().map { it.jsonPrimitive.content }
 
     private fun primitive(name: String) = attributes[name] as? JsonPrimitive
 }

@@ -9,6 +9,7 @@ import com.sloan.hestia.gear.Key
 import com.sloan.hestia.gear.Link
 import com.sloan.hestia.gear.Mode
 import com.sloan.hestia.gear.PROJECTOR_CAST
+import com.sloan.hestia.gear.Picture
 import com.sloan.hestia.gear.PictureMode
 import com.sloan.hestia.gear.ServiceCall
 import com.sloan.hestia.gear.Tv
@@ -16,6 +17,8 @@ import com.sloan.hestia.gear.TvPicture
 import com.sloan.hestia.gear.YouTube
 import com.sloan.hestia.gear.followDial
 import com.sloan.hestia.gear.gap
+import com.sloan.hestia.gear.setProjectorPicture
+import com.sloan.hestia.gear.toPicture
 import com.sloan.hestia.gear.toYouTube
 import com.sloan.hestia.library.Episode
 import com.sloan.hestia.library.Jumps
@@ -65,6 +68,13 @@ val TheaterState.playing: String?
 /** What YouTube is doing in the theater. Other screens don't tell. */
 val TheaterState.youTube: YouTube? get() = if (tv == Tv.Theater) entities[PROJECTOR_CAST]?.toYouTube() else null
 
+/** Returns the picture mode of the room's screen, or null while it is off or doesn't tell. */
+val TheaterState.picture: Picture?
+    get() = when (tv) {
+        Tv.Theater -> entities[Env.PROJECTOR_PICTURE]?.toPicture()
+        Tv.Bedroom -> local.picture?.let { mode -> Picture(mode.name, PictureMode.entries.map { it.name }) }
+    }
+
 /** What a tap would replace what's playing with, if whoever tapped means it. */
 class Switch(val to: String, val start: () -> Unit)
 
@@ -78,7 +88,7 @@ data class LocalState(
     val nextEpisode: Episode? = null,
     /** The last video this device started, for its artwork. */
     val startedVideo: Video? = null,
-    /** How the TV shows its picture, where the app can change it. */
+    /** The bedroom TV's picture mode, which Home Assistant doesn't know. */
     val picture: PictureMode? = null,
     val switch: Switch? = null,
     val busyWith: String? = null,
@@ -179,10 +189,13 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
         press(services.tv.press(key))
     }
 
-    fun switchTo(picture: PictureMode) {
+    /** Puts the room's screen in picture [mode], one of the choices it offers. */
+    fun setPicture(mode: String) {
+        val tv = services.picture ?: return press(setProjectorPicture(mode))
         viewModelScope.launch {
             attempt {
-                services.picture?.switchTo(picture)
+                val picture = PictureMode.valueOf(mode)
+                tv.switchTo(picture)
                 local.update { it.copy(picture = picture) }
             }
         }

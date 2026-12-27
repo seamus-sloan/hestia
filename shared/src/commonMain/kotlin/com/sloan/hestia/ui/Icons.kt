@@ -34,6 +34,7 @@ internal object Icons {
     val Muted = icon("M4,9v6h4l5,4V5L8,9zM17,9l5,6M22,9l-5,6")
     val Next = icon("M6,6v12l9,-6zM18.5,6v12")
     val Pause = icon("M8,5v14M16,5v14")
+    val Picture = icon("M4,5h16v14H4zM4,16.5l5,-5 4,4 2.5,-2.5 4.5,4.5M15.5,9h0.01")
     val Play = icon("M8,5v14l11,-7z", filled = true)
     val PlayPause = icon("M5,6v12l8,-6zM17,6v12M21,6v12")
     val Plus = icon("M12,5v14M5,12h14")
