@@ -8,7 +8,7 @@ Runs a home theater from a tablet or phone: the projector, the receiver, the lig
 - **Seerr:** request what the library doesn't have yet.
 - **Remote:** the projector's remote. When something starts it opens by itself, with the film and its controls beside the pad.
 - **Lights:** their brightness and scenes.
-- **Other rooms:** pick the room at the top, and the app shows what that room has. So far the gaming area and the office have lights.
+- **Other rooms:** pick the room at the top, and the app shows what that room has. The bedroom has a Samsung TV that plays the library and YouTube. So far the gaming area and the office have only lights.
 
 ## What it needs
 
@@ -16,7 +16,7 @@ Runs a home theater from a tablet or phone: the projector, the receiver, the lig
 - [Jellyfin](https://jellyfin.org), with libraries named Movies, Shows and Anime, and its Android TV app on the projector.
 - [Seerr](https://github.com/seerr-team/seerr), for requests.
 
-A few names from the first home it was built for are still in the code: the inputs `TV Audio`, `PlayStation 5`, `Home` and `HDMI 3`, the volume limit in `gear/TheaterGear.kt`, and the rooms in `gear/Room.kt`.
+A few names from the first home it was built for are still in the code: the inputs `TV Audio`, `PlayStation 5`, `Home` and `HDMI 3`, the volume limits in `gear/Tv.kt`, and the rooms in `gear/Room.kt`.
 
 ## Setting it up
 

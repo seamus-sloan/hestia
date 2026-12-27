@@ -2,6 +2,8 @@ package com.sloan.hestia
 
 import com.sloan.hestia.gear.HomeAssistantClient
 import com.sloan.hestia.gear.Room
+import com.sloan.hestia.gear.SamsungTv
+import com.sloan.hestia.gear.Tv
 import com.sloan.hestia.library.JellyfinClient
 import com.sloan.hestia.youtube.Person
 import io.ktor.client.HttpClient
@@ -34,9 +36,12 @@ class CredentialStore(private val read: () -> String?, private val write: (Strin
     fun save(credentials: Credentials) = write(json.encodeToString(credentials))
 }
 
-/** The clients behind the theater screen. */
-class Services(http: HttpClient, homeAssistantToken: String, jellyfinToken: String) {
+/** The clients behind a room's screen, which plays on [tv]. */
+class Services(http: HttpClient, homeAssistantToken: String, jellyfinToken: String, val tv: Tv = Tv.Theater) {
     val home = HomeAssistantClient(http, HOME_ASSISTANT, homeAssistantToken)
-    val jellyfin = JellyfinClient(http, JELLYFIN, jellyfinToken)
-    val theater = Theater(home, jellyfin)
+    val jellyfin = JellyfinClient(http, JELLYFIN, jellyfinToken, tv.jellyfinName)
+    val stage: Stage = when (tv) {
+        Tv.Theater -> Theater(home, jellyfin)
+        Tv.Bedroom -> Bedroom(home, SamsungTv(http, apps = "${Env.BEDROOM_TV_URL}:8001", casting = "${Env.BEDROOM_TV_URL}:8080"), jellyfin)
+    }
 }

@@ -36,7 +36,7 @@ class DialTest : DescribeSpec({
         }
 
         it("sends every volume at once") {
-            val (quiet, louder) = listOf(setVolume(20), setVolume(30))
+            val (quiet, louder) = listOf(Tv.Theater.setVolume(20), Tv.Theater.setVolume(30))
 
             sent(quiet, louder) shouldBe listOf(Duration.ZERO to quiet, 100.milliseconds to louder)
         }

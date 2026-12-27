@@ -30,34 +30,34 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.sloan.hestia.TheaterViewModel
-import com.sloan.hestia.gear.ServiceCall
-import com.sloan.hestia.gear.openLink
-import com.sloan.hestia.gear.pressKey
+import com.sloan.hestia.gear.App
+import com.sloan.hestia.gear.Key
 
 private val PAD_SIZE = 440.dp
 
-private class RemoteKey(val label: String, val icon: ImageVector, val call: ServiceCall)
+private class RemoteKey(val label: String, val icon: ImageVector, val press: () -> Unit)
 
-private val Moves = listOf(
-    RemoteKey("Back", Icons.Back, pressKey("BACK")),
-    RemoteKey("TV home", Icons.Home, pressKey("HOME")),
-    RemoteKey("Play or pause", Icons.PlayPause, pressKey("MEDIA_PLAY_PAUSE")),
-)
-private val Apps = listOf(
-    RemoteKey("Jellyfin", Icons.Clap, openLink("theater://jellyfin")),
-    RemoteKey("YouTube", Icons.Video, openLink("https://www.youtube.com")),
+private fun moves(viewModel: TheaterViewModel) = listOf(
+    RemoteKey("Back", Icons.Back) { viewModel.press(Key.Back) },
+    RemoteKey("TV home", Icons.Home) { viewModel.press(Key.Home) },
+    RemoteKey("Play or pause", Icons.PlayPause) { viewModel.press(Key.PlayPause) },
 )
 
-/** The projector's own remote, beside what's playing when something is. */
+private fun apps(viewModel: TheaterViewModel) = listOf(
+    RemoteKey("Jellyfin", Icons.Clap) { viewModel.open(App.Jellyfin) },
+    RemoteKey("YouTube", Icons.Video) { viewModel.open(App.YouTube) },
+)
+
+/** The screen's own remote, beside what's playing when something is. */
 @Composable
 internal fun RemotePage(onScreen: OnScreen?, viewModel: TheaterViewModel, turnOff: () -> Unit) =
-    if (onScreen == null) IdleRemote(viewModel::press, turnOff) else PlayingRemote(onScreen, viewModel, turnOff)
+    if (onScreen == null) IdleRemote(viewModel, turnOff) else PlayingRemote(onScreen, viewModel, turnOff)
 
 @Composable
 private fun PlayingRemote(onScreen: OnScreen, viewModel: TheaterViewModel, turnOff: () -> Unit) {
     val space = LocalSpace.current
     val keys = @Composable { modifier: Modifier ->
-        Moves.take(2).forEach { KeyBlock(it, viewModel::press, modifier) }
+        moves(viewModel).take(2).forEach { KeyBlock(it, modifier) }
         OffBlock(turnOff, modifier)
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -89,16 +89,18 @@ private fun PlayingRemote(onScreen: OnScreen, viewModel: TheaterViewModel, turnO
 
 /** A pad with keys either side of it, or under it on a phone held upright. */
 @Composable
-private fun IdleRemote(press: (ServiceCall) -> Unit, turnOff: () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
+private fun IdleRemote(viewModel: TheaterViewModel, turnOff: () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
     val room = DpSize(maxWidth, maxHeight)
     val gap = LocalSpace.current.gap
+    val moves = moves(viewModel)
+    val apps = apps(viewModel)
     if (LocalSpace.current == Space.Upright) {
         Column(verticalArrangement = Arrangement.spacedBy(gap * 2), horizontalAlignment = Alignment.CenterHorizontally) {
-            Pad(press, min(room.width - 32.dp, room.height - 208.dp).coerceIn(200.dp, PAD_SIZE))
-            listOf(Moves, Apps).forEach { keys ->
+            Pad(viewModel::press, min(room.width - 32.dp, room.height - 208.dp).coerceIn(200.dp, PAD_SIZE))
+            listOf(moves, apps).forEach { keys ->
                 Row(Modifier.fillMaxWidth().height(84.dp), Arrangement.spacedBy(gap)) {
-                    keys.forEach { KeyBlock(it, press, Modifier.weight(1f)) }
-                    if (keys == Apps) OffBlock(turnOff, Modifier.weight(1f))
+                    keys.forEach { KeyBlock(it, Modifier.weight(1f)) }
+                    if (keys === apps) OffBlock(turnOff, Modifier.weight(1f))
                 }
             }
         }
@@ -109,11 +111,11 @@ private fun IdleRemote(press: (ServiceCall) -> Unit, turnOff: () -> Unit) = BoxW
             Arrangement.spacedBy(gap * 3),
             Alignment.CenterVertically,
         ) {
-            listOf(Moves, null, Apps).forEach { keys ->
-                if (keys == null) Pad(press, pad)
+            listOf(moves, null, apps).forEach { keys ->
+                if (keys == null) Pad(viewModel::press, pad)
                 else Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(gap)) {
-                    keys.forEach { KeyBlock(it, press, Modifier.weight(1f)) }
-                    if (keys == Apps) OffBlock(turnOff, Modifier.weight(1f))
+                    keys.forEach { KeyBlock(it, Modifier.weight(1f)) }
+                    if (keys === apps) OffBlock(turnOff, Modifier.weight(1f))
                 }
             }
         }
@@ -121,7 +123,7 @@ private fun IdleRemote(press: (ServiceCall) -> Unit, turnOff: () -> Unit) = BoxW
 }
 
 @Composable
-private fun KeyBlock(key: RemoteKey, press: (ServiceCall) -> Unit, modifier: Modifier) = Block(key.label, key.icon, modifier) { press(key.call) }
+private fun KeyBlock(key: RemoteKey, modifier: Modifier) = Block(key.label, key.icon, modifier, key.press)
 
 @Composable
 private fun OffBlock(turnOff: () -> Unit, modifier: Modifier) =
@@ -143,17 +145,17 @@ private fun Block(label: String, icon: ImageVector, modifier: Modifier, onClick:
     }
 
 @Composable
-private fun Pad(press: (ServiceCall) -> Unit, size: Dp, okLit: Boolean = true) =
+private fun Pad(press: (Key) -> Unit, size: Dp, okLit: Boolean = true) =
     Box(Modifier.size(size).clip(CircleShape).background(Hearth.Well.copy(alpha = 0.35f)).border(3.dp, Hearth.Cream.copy(alpha = 0.35f), CircleShape).padding(size * 0.03f)) {
         listOf(
-            Triple(Icons.Up, "Up", Alignment.TopCenter),
-            Triple(Icons.Down, "Down", Alignment.BottomCenter),
-            Triple(Icons.Left, "Left", Alignment.CenterStart),
-            Triple(Icons.Right, "Right", Alignment.CenterEnd),
-        ).forEach { (icon, label, place) ->
-            Pressable({ press(pressKey("DPAD_${label.uppercase()}")) }, Modifier.align(place).size(size * 0.28f)) { Glyph(icon, label, size * 0.09f) }
+            Triple(Icons.Up, Key.Up, Alignment.TopCenter),
+            Triple(Icons.Down, Key.Down, Alignment.BottomCenter),
+            Triple(Icons.Left, Key.Left, Alignment.CenterStart),
+            Triple(Icons.Right, Key.Right, Alignment.CenterEnd),
+        ).forEach { (icon, key, place) ->
+            Pressable({ press(key) }, Modifier.align(place).size(size * 0.28f)) { Glyph(icon, key.name, size * 0.09f) }
         }
-        Pressable({ press(pressKey("DPAD_CENTER")) }, Modifier.align(Alignment.Center).size(size * 0.32f), okLit, rest = Hearth.Raised) {
+        Pressable({ press(Key.Ok) }, Modifier.align(Alignment.Center).size(size * 0.32f), okLit, rest = Hearth.Raised) {
             Heading("OK", (size.value * 0.085f).sp)
         }
     }

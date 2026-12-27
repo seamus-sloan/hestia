@@ -37,14 +37,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sloan.hestia.TheaterState
 import com.sloan.hestia.TheaterViewModel
-import com.sloan.hestia.gear.MAX_VOLUME
 import com.sloan.hestia.gear.Mode
-import com.sloan.hestia.gear.RECEIVER
 import com.sloan.hestia.gear.Room
+import com.sloan.hestia.gear.Tv
 import com.sloan.hestia.gear.YouTube
-import com.sloan.hestia.gear.setVolume
 import com.sloan.hestia.library.Shelf
 import com.sloan.hestia.playing
+import com.sloan.hestia.youTube
 import com.sloan.hestia.youtube.Video
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.minutes
@@ -58,7 +57,7 @@ private const val DIMMED_FOR_FILM = 0.5f
 internal enum class Page { Home, Movies, Shows, Anime, YouTube, Seerr, Remote, Lights }
 
 /** What this room's dock holds: every page, or only the lights where there is nothing else. */
-private val Room.pages get() = if (this == Room.Theater) Page.entries else listOf(Page.Lights)
+internal val Room.pages get() = if (tv == null) listOf(Page.Lights) else Page.entries.filter { it != Page.Lights || lights.isNotEmpty() }
 
 /** How much room the screen gives: a phone held upright, one on its side, or a tablet. */
 internal enum class Space(val margin: Dp, val gap: Dp, val bar: Dp) {
@@ -84,7 +83,7 @@ class VolumeButtons {
 /** What to do when a server no longer takes this device's sign-in. */
 internal class SignInAgain(val homeAssistant: () -> Unit, val jellyfin: () -> Unit)
 
-internal val TheaterState.volume: Int get() = ((entities[RECEIVER]?.number("volume_level") ?: 0.0) * 100).roundToInt()
+internal val TheaterState.volume: Int get() = ((entities[tv.speaker]?.number("volume_level") ?: 0.0) * 100).roundToInt()
 
 /** How bright the lights of [room] are, from 0 to 1. The fire follows it where there is no volume. */
 private fun TheaterState.brightnessIn(room: Room) = room.lights.map { entities[it.id].brightness() }.average().toFloat() / 100
@@ -107,10 +106,10 @@ internal fun TheaterScreen(
     var wasShowing by rememberSaveable(room) { mutableStateOf(false) }
     var touches by remember { mutableIntStateOf(0) }
     var asleep by remember { mutableStateOf(false) }
-    val onScreen = state.onScreen(viewModel).takeIf { room == Room.Theater }
+    val onScreen = state.onScreen(viewModel).takeIf { room.tv != null }
     val showing = onScreen != null
-    val volume = rememberDialState(state.volume, MAX_VOLUME) { viewModel.turnDial(setVolume(it)) }
-    val hasVolume = room == Room.Theater && state.entities[RECEIVER]?.state == "on"
+    val volume = rememberDialState(state.volume, state.tv.maxVolume) { viewModel.turnDial(state.tv.setVolume(it)) }
+    val hasVolume = room.tv != null && state.entities[state.tv.speaker]?.state == "on"
 
     fun goTo(next: Page, title: String? = null) {
         page = next
@@ -145,7 +144,7 @@ internal fun TheaterScreen(
     ) {
         CompositionLocalProvider(LocalSpace provides spaceFor(maxWidth, maxHeight)) {
             Glow(
-                loudness = if (room == Room.Theater) state.volume.coerceAtMost(MAX_VOLUME) / MAX_VOLUME.toFloat() else state.brightnessIn(room),
+                loudness = if (room.tv != null) state.volume.coerceAtMost(state.tv.maxVolume) / state.tv.maxVolume.toFloat() else state.brightnessIn(room),
                 shade = if (onScreen?.paused == false) DIMMED_FOR_FILM else 0f,
             )
             Frame(room, goToRoom, state, viewModel, volume, page, onScreen, ::goTo, signIn) {
@@ -155,7 +154,10 @@ internal fun TheaterScreen(
                         val shelf = Shelf.valueOf(it.name)
                         TitlesPage(shelf, state.local.shelves[shelf], state.local.episodes, openTitle, { id -> openTitle = id }, viewModel)
                     }
-                    Page.YouTube -> youTube(viewModel::play)
+                    Page.YouTube -> youTube { video ->
+                        viewModel.play(video)
+                        if (state.tv != Tv.Theater) goTo(Page.Remote)
+                    }
                     Page.Seerr -> requests()
                     Page.Remote -> RemotePage(onScreen, viewModel) { viewModel.switchTo(Mode.Off) }
                     Page.Lights -> LightsPage(room.lights, state.entities, viewModel::turnDial, viewModel::press)
@@ -203,7 +205,7 @@ private fun Frame(
         if (!typing || space != Space.Sideways) TopBar(room, goToRoom, state, viewModel, volume, onScreen.takeIf { page != Page.Remote }) { goTo(Page.Remote) }
         Status(state, viewModel::dismissProblem, signIn)
         Crossfade(page, Modifier.weight(1f), tween(180), label = "page", content = content)
-        if (room == Room.Theater && state.local.busyWith == null && state.youTube is YouTube.WhoIsWatching) WhoIsWatching(viewModel::press)
+        if (room.tv != null && state.local.busyWith == null && state.youTube is YouTube.WhoIsWatching) WhoIsWatching(viewModel::press)
         if (!typing && room.pages.size > 1) {
             if (space == Space.Upright) VolumePill(state, viewModel, volume, Modifier.fillMaxWidth())
             Dock(room.pages, page) { goTo(it) }

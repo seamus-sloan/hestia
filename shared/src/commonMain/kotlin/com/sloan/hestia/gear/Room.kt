@@ -41,8 +41,9 @@ enum class Lights(val id: String, private val homeAssistantPrefix: String, priva
 }
 
 /** Where in the home this device is being used, which decides what it shows. */
-enum class Room(val lights: List<Lights>) {
-    Theater(listOf(Lights.Theater, Lights.Bar)),
+enum class Room(val lights: List<Lights>, val tv: Tv? = null) {
+    Theater(listOf(Lights.Theater, Lights.Bar), Tv.Theater),
     Gaming(listOf(Lights.Gaming)),
+    Bedroom(emptyList(), Tv.Bedroom),
     Office(listOf(Lights.Office)),
 }

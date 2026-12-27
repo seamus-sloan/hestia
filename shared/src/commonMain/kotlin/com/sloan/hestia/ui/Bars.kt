@@ -45,17 +45,14 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.sloan.hestia.TheaterState
 import com.sloan.hestia.TheaterViewModel
-import com.sloan.hestia.gear.GOOGLE_TV_REMOTE
+import com.sloan.hestia.gear.Key
 import com.sloan.hestia.gear.Lights
 import com.sloan.hestia.gear.Link
-import com.sloan.hestia.gear.MAX_VOLUME
 import com.sloan.hestia.gear.Mode
 import com.sloan.hestia.gear.RECEIVER
 import com.sloan.hestia.gear.Room
-import com.sloan.hestia.gear.ServiceCall
-import com.sloan.hestia.gear.pressKey
+import com.sloan.hestia.gear.Tv
 import com.sloan.hestia.gear.setLight
-import com.sloan.hestia.gear.setMuted
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -69,7 +66,8 @@ private val EVERYDAY_LIGHTS = listOf(Lights.Theater, Lights.Gaming)
 internal val TheaterState.mode: Mode?
     get() = when {
         entities.isEmpty() -> null
-        entities[GOOGLE_TV_REMOTE]?.state != "on" -> Mode.Off
+        entities[tv.remote]?.state != "on" -> Mode.Off
+        tv != Tv.Theater -> Mode.Movie
         entities[RECEIVER]?.text("source") == "PlayStation 5" -> Mode.PlayStation
         entities[RECEIVER]?.text("source") == "TV Audio" -> Mode.Movie
         else -> null
@@ -119,7 +117,7 @@ internal fun TopBar(
                 }
                 Box(Modifier.weight(1f)) { if (onScreen != null && !upright) PlayingPill(onScreen, openPlaying) }
                 RoomMenu(room, goToRoom)
-                if (!upright && room == Room.Theater) VolumePill(state, viewModel, volume)
+                if (!upright && room.tv != null) VolumePill(state, viewModel, volume)
             }
             if (onScreen != null && upright) PlayingPill(onScreen, openPlaying, Modifier.fillMaxWidth())
         }
@@ -222,17 +220,17 @@ internal fun MenuChoice(label: String, selected: Boolean, onClick: () -> Unit) =
     contentPadding = PaddingValues(horizontal = 20.dp),
 )
 
-/** The receiver's volume. Tapping the number mutes, and dragging it sideways turns the volume. */
+/** The room's volume. Tapping the number mutes, and dragging it sideways turns the volume. */
 @Composable
 internal fun VolumePill(state: TheaterState, viewModel: TheaterViewModel, dial: DialState, modifier: Modifier = Modifier) {
-    val muted = state.entities[RECEIVER]?.flag("is_volume_muted") == true
+    val muted = state.entities[state.tv.speaker]?.flag("is_volume_muted") == true
     Row(modifier.height(LocalSpace.current.bar).clip(CircleShape).background(Hearth.Well), verticalAlignment = Alignment.CenterVertically) {
         IconButton(Icons.Minus, "Volume down", { dial.moveTo(dial.shown - 1) })
         Row(
             (if (LocalSpace.current == Space.Upright) Modifier.weight(1f) else Modifier)
                 .fillMaxHeight()
-                .clickable(role = Role.Button, onClickLabel = if (muted) "Unmute" else "Mute") { viewModel.press(setMuted(!muted)) }
-                .turns(dial, "Volume", MAX_VOLUME, travel = 320.dp),
+                .clickable(role = Role.Button, onClickLabel = if (muted) "Unmute" else "Mute") { viewModel.press(state.tv.setMuted(!muted)) }
+                .turns(dial, "Volume", state.tv.maxVolume, travel = 320.dp),
             Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             Alignment.CenterVertically,
         ) {
@@ -332,7 +330,7 @@ internal fun SwitchQuestion(playing: String, to: String, answer: (Boolean) -> Un
 
 /** YouTube asks for a profile before the first video, and the projector's own remote may be across the room. */
 @Composable
-internal fun WhoIsWatching(press: (ServiceCall) -> Unit) = Row(
+internal fun WhoIsWatching(press: (Key) -> Unit) = Row(
     Modifier.fillMaxWidth().clip(CircleShape).background(Hearth.Well).padding(horizontal = 12.dp, vertical = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
@@ -340,7 +338,7 @@ internal fun WhoIsWatching(press: (ServiceCall) -> Unit) = Row(
         Label("Who's watching?")
         Detail("Pick a YouTube profile", size = 14.sp)
     }
-    IconButton(Icons.Left, "Previous profile", { press(pressKey("DPAD_LEFT")) })
-    IconButton(Icons.Right, "Next profile", { press(pressKey("DPAD_RIGHT")) })
-    IconButton(Icons.Check, "Choose profile", { press(pressKey("DPAD_CENTER")) })
+    IconButton(Icons.Left, "Previous profile", { press(Key.Left) })
+    IconButton(Icons.Right, "Next profile", { press(Key.Right) })
+    IconButton(Icons.Check, "Choose profile", { press(Key.Ok) })
 }

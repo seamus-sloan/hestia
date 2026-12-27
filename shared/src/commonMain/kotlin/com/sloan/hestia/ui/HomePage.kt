@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.sloan.hestia.TheaterState
 import com.sloan.hestia.TheaterViewModel
 import com.sloan.hestia.gear.Mode
+import com.sloan.hestia.gear.Tv
 import com.sloan.hestia.library.Shelf
 import com.sloan.hestia.library.Title
 import com.sloan.hestia.library.UpNext
@@ -85,9 +86,14 @@ internal fun HomePage(state: TheaterState, viewModel: TheaterViewModel, goTo: (P
 
 private fun actions(state: TheaterState, viewModel: TheaterViewModel, goTo: (Page, String?) -> Unit): List<Action> {
     val unwatched = state.local.shelves[Shelf.Movies].orEmpty().filterNot(Title::watched)
-    return listOf(
-        Action("Movie", Icons.Clap, lit = state.mode == Mode.Movie) { viewModel.switchTo(Mode.Movie) },
-        Action("PlayStation", Icons.Gamepad, lit = state.mode == Mode.PlayStation) { viewModel.switchTo(Mode.PlayStation) },
+    val modes = when (state.tv) {
+        Tv.Theater -> listOf(
+            Action("Movie", Icons.Clap, lit = state.mode == Mode.Movie) { viewModel.switchTo(Mode.Movie) },
+            Action("PlayStation", Icons.Gamepad, lit = state.mode == Mode.PlayStation) { viewModel.switchTo(Mode.PlayStation) },
+        )
+        Tv.Bedroom -> listOf(Action("Turn on", Icons.Tv, lit = state.mode == Mode.Movie) { viewModel.switchTo(Mode.Movie) })
+    }
+    return modes + listOf(
         Action("Turn off", Icons.Power, turnsOff = true) { viewModel.switchTo(Mode.Off) },
         Action("Surprise me", Icons.Shuffle) { unwatched.randomOrNull()?.let { goTo(Page.Movies, it.id) } },
     )

@@ -23,6 +23,7 @@ import com.sloan.hestia.approvedBy
 import com.sloan.hestia.library.JellyfinClient
 import com.sloan.hestia.requests.RequestsViewModel
 import com.sloan.hestia.requests.SeerrClient
+import com.sloan.hestia.gear.Tv
 import com.sloan.hestia.theaterHttp
 import io.ktor.client.HttpClient
 
@@ -47,8 +48,9 @@ fun HestiaApp(store: CredentialStore, volumeButtons: VolumeButtons = VolumeButto
             else -> TheaterScreen(
                 room = credentials.room,
                 goToRoom = { keep { copy(room = it) } },
-                viewModel = viewModel(key = "$homeToken$jellyfinToken".hashCode().toString()) {
-                    TheaterViewModel(Services(http, homeToken, jellyfinToken))
+                // shortcut: a room left behind keeps listening until the app closes, clear it once there are more than a few
+                viewModel = viewModel(key = "${credentials.tv}$homeToken$jellyfinToken".hashCode().toString()) {
+                    TheaterViewModel(Services(http, homeToken, jellyfinToken, credentials.tv))
                 },
                 signIn = SignInAgain(
                     homeAssistant = { keep { copy(homeAssistantToken = null) } },
@@ -63,6 +65,9 @@ fun HestiaApp(store: CredentialStore, volumeButtons: VolumeButtons = VolumeButto
         }
     }
 }
+
+/** The screen this device controls. A room without one still needs the lights. */
+private val Credentials.tv get() = room.tv ?: Tv.Theater
 
 /** Seerr takes Jellyfin's word for who this is, so nobody ever signs in to it by hand. */
 @Composable

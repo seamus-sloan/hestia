@@ -2,12 +2,11 @@ package com.sloan.hestia.ui
 
 import com.sloan.hestia.TheaterState
 import com.sloan.hestia.TheaterViewModel
-import com.sloan.hestia.gear.PROJECTOR_CAST
+import com.sloan.hestia.gear.Key
 import com.sloan.hestia.gear.YouTube
 import com.sloan.hestia.gear.controlProjectorApp
-import com.sloan.hestia.gear.pressKey
-import com.sloan.hestia.gear.toYouTube
 import com.sloan.hestia.library.NowPlaying
+import com.sloan.hestia.youTube
 
 /** What the projector is showing, whichever app it comes from, and how to control it. */
 internal class OnScreen(
@@ -24,8 +23,6 @@ internal class OnScreen(
     /** Plays the next episode, when there is one. */
     val playNext: (() -> Unit)? = null,
 )
-
-internal val TheaterState.youTube: YouTube? get() = entities[PROJECTOR_CAST]?.toYouTube()
 
 internal fun TheaterState.onScreen(viewModel: TheaterViewModel): OnScreen? {
     val film = local.player?.nowPlaying
@@ -48,7 +45,7 @@ internal fun TheaterState.onScreen(viewModel: TheaterViewModel): OnScreen? {
             artUrl = local.startedVideo?.takeIf { it.title == video.title }?.artUrl,
             paused = video.paused,
             togglePause = { viewModel.press(controlProjectorApp(if (video.paused) "media_play" else "media_pause")) },
-            stop = { viewModel.press(pressKey("HOME")) },
+            stop = { viewModel.press(Key.Home) },
         )
         else -> null
     }

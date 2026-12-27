@@ -31,12 +31,4 @@ class TheaterGearTest : DescribeSpec({
             )
         }
     }
-
-    describe("setVolume") {
-        listOf(41 to 0.41, 75 to 0.75, 76 to 0.75, 98 to 0.75, -1 to 0.0).forEach { (asked, sent) ->
-            it("sends $sent when asked for $asked") {
-                setVolume(asked).data shouldBe mapOf("volume_level" to sent)
-            }
-        }
-    }
 })

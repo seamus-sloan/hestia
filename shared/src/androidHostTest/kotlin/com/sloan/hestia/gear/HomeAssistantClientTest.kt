@@ -80,7 +80,7 @@ class HomeAssistantClientTest : DescribeSpec({
             "the receiver is already on" to ServiceCall("media_player", "turn_on", RECEIVER),
             "the receiver is already on that input" to
                 ServiceCall("media_player", "select_source", RECEIVER, mapOf("source" to "TV Audio")),
-            "the receiver is already at that volume" to setVolume(41),
+            "the receiver is already at that volume" to Tv.Theater.setVolume(41),
         ).forEach { (condition, call) ->
             it("sends nothing when $condition") {
                 val home = FakeHomeAssistant("on").also(::serve)

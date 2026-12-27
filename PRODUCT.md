@@ -27,6 +27,7 @@ Hestia runs the whole theater from one place: it wakes the projector, sets the r
 
 - **Home Assistant** controls the projector, receiver and lights, and reports their state live.
 - **Jellyfin** holds the library and plays on the projector. Its libraries are Movies, Shows and Anime.
+- **The Samsung TV** opens its own apps when asked over the home network, which Home Assistant can't do.
 - **Seerr** takes requests for what the library lacks, signed in through Jellyfin.
 - **YouTube** plays in the projector's own app, from each person's subscriptions.
 - **The `opener/` app** on the projector starts Jellyfin, because the remote protocol can't.
@@ -35,18 +36,19 @@ Hestia runs the whole theater from one place: it wakes the projector, sets the r
 ## Capabilities and Constraints
 
 - **Pages:** Home, Movies, Shows, Anime, YouTube, Seerr, Remote and Lights. Remote opens by itself when something starts, and shows it beside the pad.
-- **Rooms:** Theater, Gaming and Office, picked at the top of every page and remembered by each device. A room shows only what it has: Gaming and Office have lights, and the pages above belong to the Theater.
+- **Rooms:** Theater, Gaming, Bedroom and Office, picked at the top of every page and remembered by each device. A room shows only what it has: Gaming and Office have only lights, and the Bedroom has every page but Lights.
 - **Home** opens on "Continue watching": half-watched films and episodes and the next episode of each series, last watched first. Anything watched for less than two minutes is left out. Removing something hides it on every device of that Jellyfin user until it is watched again, and changes nothing about its place or history.
 - **Replacing what's playing** asks first, wherever the tap was. The next episode button doesn't.
+- **The Bedroom's Samsung TV** plays the library and opens YouTube videos, but doesn't tell which video is on, so those get only the remote. It has no modes, only on and off.
 - **Modes:** Movie, PlayStation and Off, on Home. Off is on Remote too and takes two taps, because it happens once a night.
 - **Lights:** the Theater has its own and the Bar's. The Theater's and the Gaming area's have a switch at the top of every Theater page.
-- **The volume has a ceiling** (`MAX_VOLUME`), whatever the finger does.
+- **The volume has a ceiling** in each room (`Tv.maxVolume`), whatever the finger does.
 - **An Android device's volume buttons** turn the theater's volume while the app is open there and the receiver is on. iOS has no way to do this.
 - **A finger wins over the device for two seconds,** so a dial never jumps back while the receiver catches up.
 - **After five minutes without a touch,** the app shows a sleep screen that keeps moving so nothing burns in.
 - **YouTube** allows 100 searches a day, has no home feed, Watch Later or history, and counts a video for the profile picked on the projector. When it asks who's watching, Hestia opens the video again, which plays it as the last profile used.
 - **PlayStation** is only an input. The app can't launch games or show what is being played.
-- **Next:** the TVs in the bedroom and the living room.
+- **Next:** the TV in the living room.
 - **Undecided:** a kiosk mode for the tablet, music, and richer PlayStation support.
 
 ## Brand Commitments

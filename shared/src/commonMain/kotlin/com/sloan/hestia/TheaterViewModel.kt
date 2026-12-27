@@ -2,16 +2,18 @@ package com.sloan.hestia
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sloan.hestia.gear.App
 import com.sloan.hestia.gear.Entity
 import com.sloan.hestia.gear.GearException
+import com.sloan.hestia.gear.Key
 import com.sloan.hestia.gear.Link
 import com.sloan.hestia.gear.Mode
 import com.sloan.hestia.gear.PROJECTOR_CAST
 import com.sloan.hestia.gear.ServiceCall
+import com.sloan.hestia.gear.Tv
 import com.sloan.hestia.gear.YouTube
 import com.sloan.hestia.gear.followDial
 import com.sloan.hestia.gear.gap
-import com.sloan.hestia.gear.pressKey
 import com.sloan.hestia.gear.toYouTube
 import com.sloan.hestia.library.Episode
 import com.sloan.hestia.library.Jumps
@@ -45,16 +47,20 @@ private val PLAYER_CHECK_INTERVAL = 3.seconds
 private val LIBRARY_RETRY_INTERVAL = 10.seconds
 private val LIBRARY_REFRESH_INTERVAL = 10.minutes
 
-/** Everything the theater screen shows. */
+/** Everything a room's screen shows. */
 data class TheaterState(
     val link: Link = Link.Connecting,
     val entities: Map<String, Entity> = emptyMap(),
     val local: LocalState = LocalState(),
+    val tv: Tv = Tv.Theater,
 )
 
 /** Returns the name of the film or video on screen, or null when there is none. */
 val TheaterState.playing: String?
-    get() = local.player?.nowPlaying?.title ?: (entities[PROJECTOR_CAST]?.toYouTube() as? YouTube.Video)?.title
+    get() = local.player?.nowPlaying?.title ?: (youTube as? YouTube.Video)?.title
+
+/** What YouTube is doing in the theater. Other screens don't tell. */
+val TheaterState.youTube: YouTube? get() = if (tv == Tv.Theater) entities[PROJECTOR_CAST]?.toYouTube() else null
 
 /** What a tap would replace what's playing with, if whoever tapped means it. */
 class Switch(val to: String, val start: () -> Unit)
@@ -84,8 +90,8 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
     private var task: Job? = null
 
     val state: StateFlow<TheaterState> =
-        combine(services.home.link, services.home.entities, local, ::TheaterState)
-            .stateIn(viewModelScope, SharingStarted.Eagerly, TheaterState())
+        combine(services.home.link, services.home.entities, local) { link, entities, local -> TheaterState(link, entities, local, services.tv) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, TheaterState(tv = services.tv))
 
     init {
         services.home.start(viewModelScope)
@@ -108,24 +114,25 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
     fun backdropUrl(itemId: String) = services.jellyfin.backdropUrl(itemId)
 
     fun switchTo(mode: Mode) = when (mode) {
-        Mode.Movie -> askFirst("the home screen") { runTask("Getting the projector ready") { services.theater.switchTo(mode) } }
-        Mode.PlayStation -> askFirst("PlayStation") { runTask("Switching to PlayStation") { services.theater.switchTo(mode) } }
-        Mode.Off -> runTask("Turning everything off") { services.theater.switchTo(mode) }
+        Mode.Movie if services.tv != Tv.Theater -> runTask("Turning the TV on") { services.stage.switchTo(mode) }
+        Mode.Movie -> askFirst("the home screen") { runTask("Getting the projector ready") { services.stage.switchTo(mode) } }
+        Mode.PlayStation -> askFirst("PlayStation") { runTask("Switching to PlayStation") { services.stage.switchTo(mode) } }
+        Mode.Off -> runTask("Turning everything off") { services.stage.switchTo(mode) }
     }
 
-    fun play(movie: Title) = start(movie.name) { services.theater.play(movie.id, movie.resumeAt) }
+    fun play(movie: Title) = start(movie.name) { services.stage.play(movie.id, movie.resumeAt) }
 
     fun play(series: Title, episode: Episode) =
-        start("${series.name} ${episode.label}") { services.theater.play(episode.id, episode.resumeAt) }
+        start("${series.name} ${episode.label}") { services.stage.play(episode.id, episode.resumeAt) }
 
-    fun play(upNext: UpNext) = start(upNext.name) { services.theater.play(upNext.itemId, upNext.resumeAt) }
+    fun play(upNext: UpNext) = start(upNext.name) { services.stage.play(upNext.itemId, upNext.resumeAt) }
 
     fun play(video: Video) = start(video.title) {
         local.update { it.copy(startedVideo = video) }
-        services.theater.watch(video.address)
+        services.stage.watch(video.address)
     }
 
-    fun playTrailer(name: String, address: String) = start("the trailer for $name") { services.theater.watch(address) }
+    fun playTrailer(name: String, address: String) = start("the trailer for $name") { services.stage.watch(address) }
 
     private fun start(name: String, block: suspend () -> Unit) = askFirst(name) { runTask("Starting $name", block) }
 
@@ -157,12 +164,18 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
         }
     }
 
-    /** Sends [call]. Going home also calls off whatever is still starting, so it doesn't open again. */
-    fun press(call: ServiceCall) {
-        if (call == pressKey("HOME")) {
+    /** Presses [key] on the room's remote. Going home also calls off whatever is still starting, so it doesn't open again. */
+    fun press(key: Key) {
+        if (key == Key.Home) {
             task?.cancel()
             local.update { it.copy(busyWith = null) }
         }
+        press(services.tv.press(key))
+    }
+
+    fun open(app: App) = runTask("Opening ${app.name}") { services.stage.open(app) }
+
+    fun press(call: ServiceCall) {
         viewModelScope.launch { attempt { services.home.call(call) } }
     }
 

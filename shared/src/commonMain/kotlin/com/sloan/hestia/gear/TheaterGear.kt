@@ -9,10 +9,7 @@ const val THEATER_LIGHTS = Env.THEATER_LIGHTS
 
 const val PROJECTOR_CAST = Env.PROJECTOR_CAST
 
-/** The loudest the tablet may set the receiver, on its own 0 to 98 scale. */
-const val MAX_VOLUME = 75
-
-/** What the theater is being used for. */
+/** What a room is being used for. */
 enum class Mode { Movie, PlayStation, Off }
 
 /** One Home Assistant action aimed at one entity. */
@@ -39,19 +36,8 @@ private fun watch(receiverSource: String, projectorSource: String) = listOf(
     ServiceCall("media_player", "select_source", PROJECTOR, mapOf("source" to projectorSource)),
 )
 
-/** Sets the receiver to [volume], never above [MAX_VOLUME]. */
-fun setVolume(volume: Int) =
-    ServiceCall("media_player", "volume_set", RECEIVER, mapOf("volume_level" to volume.coerceIn(0, MAX_VOLUME) / 100.0))
-
-fun setMuted(muted: Boolean) =
-    ServiceCall("media_player", "volume_mute", RECEIVER, mapOf("is_volume_muted" to muted))
-
 /** Wakes the projector over the network. Waking it twice is harmless. */
 val WAKE_PROJECTOR = ServiceCall("button", "press", Env.PROJECTOR_WAKE_BUTTON)
-
-/** Presses [key], a Google TV key name such as `DPAD_UP`. */
-fun pressKey(key: String) =
-    ServiceCall("remote", "send_command", GOOGLE_TV_REMOTE, mapOf("command" to key))
 
 /** Opens [link] on the projector's Google TV. */
 fun openLink(link: String) =

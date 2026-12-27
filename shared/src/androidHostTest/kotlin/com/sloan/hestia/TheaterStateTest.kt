@@ -2,6 +2,7 @@ package com.sloan.hestia
 
 import com.sloan.hestia.gear.Entity
 import com.sloan.hestia.gear.PROJECTOR_CAST
+import com.sloan.hestia.gear.Tv
 import com.sloan.hestia.library.NowPlaying
 import com.sloan.hestia.library.Player
 import io.kotest.core.spec.style.DescribeSpec
@@ -26,6 +27,12 @@ class TheaterStateTest : DescribeSpec({
 
         it("is nothing while Jellyfin is only open") {
             TheaterState(local = LocalState(player = Player("projector", null))).playing shouldBe null
+        }
+    }
+
+    describe("youTube") {
+        it("says nothing in the bedroom about the projector's video") {
+            TheaterState(entities = youTube("Me at the zoo"), tv = Tv.Bedroom).playing shouldBe null
         }
     }
 })

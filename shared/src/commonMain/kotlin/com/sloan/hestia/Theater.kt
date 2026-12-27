@@ -1,5 +1,6 @@
 package com.sloan.hestia
 
+import com.sloan.hestia.gear.App
 import com.sloan.hestia.gear.GOOGLE_TV_REMOTE
 import com.sloan.hestia.gear.Gear
 import com.sloan.hestia.gear.GearException
@@ -28,6 +29,8 @@ private val WATCH_TIMEOUT = 2.minutes
 private val CHECK_INTERVAL = 1.seconds
 private val JELLYFIN_OPENING_TIME = 2.seconds
 
+private val OPEN_JELLYFIN = openLink("theater://jellyfin")
+
 /** How many checks an item gets to start before it is asked for again. */
 private const val CHECKS_PER_ATTEMPT = 6
 
@@ -38,10 +41,10 @@ private const val WATCH_ATTEMPTS = 5
 private const val RECEIVER_SETTLING_CHECKS = 12
 
 /** Runs the theater as one thing: modes, and movies from the shelf to the screen. */
-class Theater(private val gear: Gear, private val jellyfin: ProjectorPlayer) {
+class Theater(private val gear: Gear, private val jellyfin: ProjectorPlayer) : Stage {
 
     /** Tries every step of [mode], then throws the first [GearException] if any step failed. */
-    suspend fun switchTo(mode: Mode) = switchTo(mode, callsFor(mode)) {}
+    override suspend fun switchTo(mode: Mode) = switchTo(mode, callsFor(mode)) {}
 
     /** Runs [show] as soon as the theater is ready for a film, while the receiver is still settling. */
     private suspend fun getReadyTo(show: suspend () -> Unit) = switchTo(Mode.Movie, callsToShow(), show)
@@ -72,8 +75,14 @@ class Theater(private val gear: Gear, private val jellyfin: ProjectorPlayer) {
         failures.firstOrNull()?.let { throw it }
     }
 
-    /** Gets the theater ready, starts an item from the library [from] into it, and returns once it is playing. */
-    suspend fun play(itemId: String, from: Duration = Duration.ZERO) {
+    override suspend fun open(app: App) = gear.call(
+        when (app) {
+            App.Jellyfin -> OPEN_JELLYFIN
+            App.YouTube -> openLink("https://www.youtube.com")
+        },
+    )
+
+    override suspend fun play(itemId: String, from: Duration) {
         getReadyTo {
             withTimeoutOrNull(PLAY_TIMEOUT) {
                 while (!tryToPlay(itemId, from)) Unit
@@ -81,8 +90,7 @@ class Theater(private val gear: Gear, private val jellyfin: ProjectorPlayer) {
         }
     }
 
-    /** Gets the theater ready, opens a video's [address] on the projector, and returns once it is playing. */
-    suspend fun watch(address: String) = getReadyTo {
+    override suspend fun watch(address: String) = getReadyTo {
         val playing = withTimeoutOrNull(WATCH_TIMEOUT) { (1..WATCH_ATTEMPTS).any { tryToWatch(address) } }
         if (playing != true) throw GearException("It didn't start on the projector")
     }
@@ -137,7 +145,7 @@ class Theater(private val gear: Gear, private val jellyfin: ProjectorPlayer) {
     /** Jellyfin's server lists the projector for a while after its app stops listening, so only playback counts. */
     private suspend fun tryToPlay(itemId: String, from: Duration): Boolean {
         if (jellyfin.projector()?.nowPlaying == null) {
-            gear.call(openLink("theater://jellyfin"))
+            gear.call(OPEN_JELLYFIN)
             delay(JELLYFIN_OPENING_TIME)
         }
         jellyfin.projector()?.let { jellyfin.play(it, itemId, from) }
