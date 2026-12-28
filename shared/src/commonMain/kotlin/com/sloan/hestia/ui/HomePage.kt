@@ -67,10 +67,8 @@ internal fun HomePage(state: TheaterState, viewModel: TheaterViewModel, goTo: (P
                 }
             }
         }
-        actions(state, viewModel, goTo).chunked(if (space == Space.Upright) 2 else 4).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(space.gap)) {
-                row.forEach { ActionPill(it, Modifier.weight(1f)) }
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(space.gap)) {
+            actions(state, viewModel, goTo).forEach { ActionPill(it, Modifier.weight(1f)) }
         }
         val arrivals = Shelf.entries.flatMap { shelf -> local.shelves[shelf].orEmpty().take(ARRIVALS_PER_SHELF).map { shelf to it } }
         if (arrivals.isNotEmpty()) {
@@ -104,11 +102,7 @@ private val Shelf.page get() = Page.valueOf(name)
 /** Something to carry on with. Its picture plays it, and its name opens its details. */
 @Composable
 private fun UpNextCard(item: UpNext, artUrl: String, onPlay: () -> Unit, onDetails: (() -> Unit)?, onRemove: () -> Unit) {
-    val width = when (LocalSpace.current) {
-        Space.Upright -> 268.dp
-        Space.Sideways -> 224.dp
-        Space.Roomy -> 264.dp
-    }
+    val width = if (LocalSpace.current == Space.Roomy) 264.dp else 224.dp
     Column(Modifier.width(width), Arrangement.spacedBy(8.dp)) {
         val shape = RoundedCornerShape(20.dp)
         val play = "${if (item.left == null) "Play" else "Resume"} ${item.name}"

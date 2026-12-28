@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -65,55 +64,39 @@ internal fun MoviePage(movie: Title, shelf: List<Title>, viewModel: TheaterViewM
     }
 }
 
-/** One series, with its episodes beside it where there is room and under it where there isn't. */
+/** One series, with its episodes beside it. */
 @Composable
 internal fun SeriesPage(series: Title, episodes: List<Episode>?, viewModel: TheaterViewModel, onBack: () -> Unit) {
     LaunchedEffect(series.id) { viewModel.loadEpisodes(series) }
     val next = episodes?.next()
     var season by rememberSaveable(series.id, next?.season) { mutableStateOf(next?.season) }
-    val about = @Composable { artSize: Modifier ->
-        Art(viewModel.backdropUrl(series.id), Modifier.fillMaxWidth().then(artSize))
+    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        val roomy = LocalSpace.current == Space.Roomy
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Hearth.Well).padding(20.dp),
-            Arrangement.spacedBy(8.dp),
+            Modifier.weight(0.72f).then(if (roomy) Modifier else Modifier.verticalScroll(rememberScrollState())),
+            Arrangement.spacedBy(12.dp),
         ) {
-            Words(series.name, series.facts, series.overview, storyLines = 3) {
-                next?.let {
-                    val verb = if (it.resumeAt.isPositive()) "Resume" else "Play"
-                    PillButton("$verb ${it.label}", { viewModel.play(series, it) }, Icons.Play)
-                }
-                series.trailer?.let { PillButton("Trailer", { viewModel.playTrailer(series.name, it) }, lit = false) }
-            }
-        }
-    }
-    val list: LazyListScope.() -> Unit = {
-        if (episodes == null) item { Label("Loading episodes", Modifier.padding(16.dp)) }
-        else {
-            item { Seasons(episodes.map(Episode::season).distinct(), season) { season = it } }
-            items(episodes.filter { it.season == season }, key = Episode::id) { EpisodeRow(it) { viewModel.play(series, it) } }
-        }
-    }
-    if (LocalSpace.current == Space.Upright) {
-        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PillButton("Back", onBack, Icons.Back, lit = false)
-                    about(Modifier.aspectRatio(16f / 9f))
-                }
-            }
-            list()
-        }
-    } else {
-        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            val roomy = LocalSpace.current == Space.Roomy
+            PillButton("Back", onBack, Icons.Back, lit = false)
+            Art(viewModel.backdropUrl(series.id), Modifier.fillMaxWidth().then(if (roomy) Modifier.weight(1f) else Modifier.aspectRatio(16f / 9f)))
             Column(
-                Modifier.weight(0.72f).then(if (roomy) Modifier else Modifier.verticalScroll(rememberScrollState())),
-                Arrangement.spacedBy(12.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Hearth.Well).padding(20.dp),
+                Arrangement.spacedBy(8.dp),
             ) {
-                PillButton("Back", onBack, Icons.Back, lit = false)
-                about(if (roomy) Modifier.weight(1f) else Modifier.aspectRatio(16f / 9f))
+                Words(series.name, series.facts, series.overview, storyLines = 3) {
+                    next?.let {
+                        val verb = if (it.resumeAt.isPositive()) "Resume" else "Play"
+                        PillButton("$verb ${it.label}", { viewModel.play(series, it) }, Icons.Play)
+                    }
+                    series.trailer?.let { PillButton("Trailer", { viewModel.playTrailer(series.name, it) }, lit = false) }
+                }
             }
-            LazyColumn(Modifier.weight(1f).fillMaxHeight().melting(), verticalArrangement = Arrangement.spacedBy(8.dp), content = list)
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxHeight().melting(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (episodes == null) item { Label("Loading episodes", Modifier.padding(16.dp)) }
+            else {
+                item { Seasons(episodes.map(Episode::season).distinct(), season) { season = it } }
+                items(episodes.filter { it.season == season }, key = Episode::id) { EpisodeRow(it) { viewModel.play(series, it) } }
+            }
         }
     }
 }
@@ -131,15 +114,10 @@ internal fun DetailPage(
 ) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
     PillButton("Back", onBack, Icons.Back, lit = false)
     val space = LocalSpace.current
-    if (space == Space.Upright) {
-        Art(artUrl, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-        Words(name, facts, overview, storyLines = 12, actions)
-    } else {
-        Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-            Art(artUrl, Modifier.weight(1.15f).aspectRatio(16f / 9f))
-            Column(Modifier.weight(1f), Arrangement.spacedBy(12.dp)) {
-                Words(name, facts, overview, storyLines = if (space == Space.Roomy) 7 else 3, actions)
-            }
+    Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+        Art(artUrl, Modifier.weight(1.15f).aspectRatio(16f / 9f))
+        Column(Modifier.weight(1f), Arrangement.spacedBy(12.dp)) {
+            Words(name, facts, overview, storyLines = if (space == Space.Roomy) 7 else 3, actions)
         }
     }
     below()

@@ -12,7 +12,7 @@ One Compose Multiplatform interface for Android, iPhone and iPad. It looks the s
 
 ## Users
 
-One household, in its own home theater. The main device is a tablet that stays in the theater, shared by everyone and used in a dim room, often from a seat and at a glance. The same app runs on each person's phone, upright or on its side. Whoever holds it wants to get something playing, or change the sound or the lights, without finding four remotes.
+One household, in its own home theater. The main device is a tablet that stays in the theater, shared by everyone and used in a dim room, often from a seat and at a glance. The same app runs on each person's phone, held on its side. Whoever holds it wants to get something playing, or change the sound or the lights, without finding four remotes.
 
 ## Product Purpose
 

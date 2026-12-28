@@ -70,13 +70,6 @@ private fun PlayingRemote(onScreen: OnScreen, viewModel: TheaterViewModel, turnO
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val room = DpSize(maxWidth, maxHeight)
         when (space) {
-            Space.Upright -> Column(Modifier.fillMaxSize(), Arrangement.spacedBy(space.gap), Alignment.CenterHorizontally) {
-                Player(onScreen, viewModel, Modifier.fillMaxWidth())
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-                    Pad(viewModel::press, min(min(maxWidth, maxHeight), 320.dp), okLit = false)
-                }
-                Row(Modifier.fillMaxWidth().height(64.dp), Arrangement.spacedBy(space.gap)) { keys(Modifier.weight(1f)) }
-            }
             Space.Sideways -> Row(Modifier.fillMaxSize(), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
                 Player(onScreen, viewModel, Modifier.weight(1f).fillMaxHeight())
                 Pad(viewModel::press, min(room.height, PAD_SIZE), okLit = false)
@@ -94,36 +87,23 @@ private fun PlayingRemote(onScreen: OnScreen, viewModel: TheaterViewModel, turnO
     }
 }
 
-/** A pad with keys either side of it, or under it on a phone held upright. */
+/** A pad with keys either side of it. */
 @Composable
 private fun IdleRemote(viewModel: TheaterViewModel, turnOff: () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
-    val room = DpSize(maxWidth, maxHeight)
     val gap = LocalSpace.current.gap
     val moves = moves(viewModel)
     val apps = apps(viewModel)
-    if (LocalSpace.current == Space.Upright) {
-        Column(verticalArrangement = Arrangement.spacedBy(gap * 2), horizontalAlignment = Alignment.CenterHorizontally) {
-            Pad(viewModel::press, min(room.width - 32.dp, room.height - 208.dp).coerceIn(200.dp, PAD_SIZE))
-            listOf(moves, apps).forEach { keys ->
-                Row(Modifier.fillMaxWidth().height(84.dp), Arrangement.spacedBy(gap)) {
-                    keys.forEach { KeyBlock(it, Modifier.weight(1f)) }
-                    if (keys === apps) OffBlock(turnOff, Modifier.weight(1f))
-                }
-            }
-        }
-    } else {
-        val pad = min(room.height, PAD_SIZE)
-        Row(
-            Modifier.height(pad).padding(horizontal = 32.dp),
-            Arrangement.spacedBy(gap * 3),
-            Alignment.CenterVertically,
-        ) {
-            listOf(moves, null, apps).forEach { keys ->
-                if (keys == null) Pad(viewModel::press, pad)
-                else Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(gap)) {
-                    keys.forEach { KeyBlock(it, Modifier.weight(1f)) }
-                    if (keys === apps) OffBlock(turnOff, Modifier.weight(1f))
-                }
+    val pad = min(maxHeight, PAD_SIZE)
+    Row(
+        Modifier.height(pad).padding(horizontal = 32.dp),
+        Arrangement.spacedBy(gap * 3),
+        Alignment.CenterVertically,
+    ) {
+        listOf(moves, null, apps).forEach { keys ->
+            if (keys == null) Pad(viewModel::press, pad)
+            else Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(gap)) {
+                keys.forEach { KeyBlock(it, Modifier.weight(1f)) }
+                if (keys === apps) OffBlock(turnOff, Modifier.weight(1f))
             }
         }
     }

@@ -53,7 +53,6 @@ rounded:
   full: "9999px"
 spacing:
   gap-sideways: "8dp"
-  gap-upright: "10dp"
   gap-roomy: "16dp"
   margin-phone: "14dp"
   margin-roomy: "40dp"
@@ -155,7 +154,7 @@ Every colour belongs to a fire at night: burgundy dark, orange flame, cream ligh
 - **Body** (`body`): stories and instructions, at most 480dp wide when centered.
 - **Label** (`label`): the words on controls, from 14 to 22sp by the size of the control.
 - **Detail** (`detail`): the smaller print beside a label, in Apricot.
-- **Clock** (600, 136sp on a tablet, 84sp or 68sp on a phone): the sleep screen only.
+- **Clock** (600, 128sp on a tablet, 80sp on a phone): the sleep screen only.
 
 ### Named Rules
 **The Weight Rule.** Hierarchy comes from size and from Cream against Apricot. Bold is kept for the current choice in a menu and the letter strip.
@@ -164,16 +163,14 @@ Every colour belongs to a fire at night: burgundy dark, orange flame, cream ligh
 
 ## Layout
 
-Three sizes of room, chosen by the space the window has and never by the kind of device:
+Always landscape, in two sizes of room, chosen by the space the window has and never by the kind of device:
 
 | Space | When | Margin | Gap | Bar height |
 |---|---|---|---|---|
-| Upright | narrower than 600dp | 14dp | 10dp | 48dp |
 | Sideways | shorter than 520dp | 14dp | 8dp | 48dp |
 | Roomy | everything else | 40dp | 16dp | 56dp |
 
 - **The frame never changes.** A bar on top holds the light switches, what's playing, the room and the volume. A dock at the bottom holds the pages, in rooms with more than one. Only the middle crossfades.
-- **Upright** moves the volume above the dock, where a thumb reaches it, and stacks what sits side by side elsewhere.
 - **The dock** puts names beside its icons from 860dp, and under them below that.
 - **Posters** fill the width in columns of at least 165dp when Roomy and 108dp otherwise.
 - **Typing** hides the dock, and the top bar too when Sideways.
@@ -219,7 +216,7 @@ Only something that would end the film asks first. A Raised card over a dimmed p
 ### Navigation
 - **The dock:** one Well with eight equal tabs. The current one is lit, and the others have no background.
 - **Light switches:** the whole pill, marked with a bulb, lights up with the lights.
-- **The room menu:** a pill marked with a door, which the phone held upright leaves out. **The picture menu** is a circle with a picture frame beside the volume, in every room with a screen. It fades while there is nothing to pick, and its menu says why.
+- **The room menu:** a pill marked with a door. **The picture menu** is a circle with a picture frame beside the volume, in every room with a screen. It fades while there is nothing to pick, and its menu says why.
 - **Menus:** Solid Well, with 56dp rows.
 
 ### Dials
@@ -248,7 +245,7 @@ Posters drift past a dark vignette with a slowly wandering clock. While somethin
 ### Do:
 - **Do** build on `Pressable`, `PillButton`, `Chip`, `Heading`, `Label` and `Detail` before drawing something new.
 - **Do** keep anything pressed at least 48dp tall, and 56dp when Roomy.
-- **Do** check every screen Upright, Sideways and Roomy.
+- **Do** check every screen Sideways and Roomy.
 - **Do** give every control a name, and a selected or on state where it has one.
 - **Do** tie new motion to something real, such as the volume, the lights or how far in the film is.
 

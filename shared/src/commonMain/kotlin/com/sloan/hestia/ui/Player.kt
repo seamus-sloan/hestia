@@ -61,8 +61,7 @@ internal fun Player(onScreen: OnScreen, viewModel: TheaterViewModel, modifier: M
     BoxWithConstraints(modifier, propagateMinConstraints = true) {
         val film = onScreen.film
         val playhead = rememberPlayhead(film, viewModel::seek)
-        val space = LocalSpace.current
-        val roomy = space == Space.Roomy
+        val roomy = LocalSpace.current == Space.Roomy
         val stacked = roomy && maxHeight >= TALL_ENOUGH_TO_STACK
         Column(verticalArrangement = Arrangement.spacedBy(if (roomy) 14.dp else 6.dp, Alignment.CenterVertically)) {
             if (stacked) {
@@ -70,7 +69,7 @@ internal fun Player(onScreen: OnScreen, viewModel: TheaterViewModel, modifier: M
                 Names(onScreen, playhead, 40f)
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Art(onScreen.artUrl, Modifier.width(if (space == Space.Upright) 130.dp else 190.dp).aspectRatio(16f / 9f))
+                    Art(onScreen.artUrl, Modifier.width(190.dp).aspectRatio(16f / 9f))
                     Names(onScreen, playhead, 24f)
                 }
             }

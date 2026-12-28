@@ -109,26 +109,15 @@ internal fun TitlesPage(
     }
 }
 
-/** A search field with [choices] beside it, or under it on a phone held upright. */
+/** A search field with [choices] beside it. */
 @Composable
-internal fun Tools(text: String, onText: (String) -> Unit, hint: String, choices: @Composable () -> Unit) {
-    val scrolling = @Composable { modifier: Modifier ->
-        Row(modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { choices() }
+internal fun Tools(text: String, onText: (String) -> Unit, hint: String, choices: @Composable () -> Unit) =
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Field(text, onText, hint, Modifier.width(260.dp), leading = Icons.Search)
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { choices() }
     }
-    if (LocalSpace.current == Space.Upright) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Field(text, onText, hint, leading = Icons.Search)
-            scrolling(Modifier.fillMaxWidth())
-        }
-    } else {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Field(text, onText, hint, Modifier.width(260.dp), leading = Icons.Search)
-            scrolling(Modifier.weight(1f))
-        }
-    }
-}
 
-/** Posters side by side, about six across on a tablet and three on a phone. */
+/** Posters side by side, about six across on a tablet and more on a phone. */
 @Composable
 internal fun PosterWall(
     modifier: Modifier,

@@ -20,10 +20,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -40,7 +38,6 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -70,18 +67,9 @@ internal fun SleepScreen(onScreen: OnScreen?, playing: Boolean, library: List<Ti
         Vignette(if (busy) 0.97f else 0.85f, wide = busy)
         Wandering {
             if (!busy) SleepClock()
-            else if (LocalSpace.current == Space.Upright) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(26.dp)) {
-                    Picture(onScreen)
-                    CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(textAlign = TextAlign.Center)) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) { Words(onScreen) }
-                    }
-                }
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(if (LocalSpace.current == Space.Roomy) 48.dp else 32.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Picture(onScreen)
-                    Column { Words(onScreen) }
-                }
+            else Row(horizontalArrangement = Arrangement.spacedBy(if (LocalSpace.current == Space.Roomy) 48.dp else 32.dp), verticalAlignment = Alignment.CenterVertically) {
+                Picture(onScreen)
+                Column { Words(onScreen) }
             }
         }
     }
@@ -102,9 +90,8 @@ private fun BoxScope.Wandering(content: @Composable () -> Unit) {
 /** Darkens the middle, where the words are, and lets the posters show around it. */
 @Composable
 private fun Vignette(middle: Float, wide: Boolean) {
-    val upright = LocalSpace.current == Space.Upright
     Canvas(Modifier.fillMaxSize().drawnSmall()) {
-        val reach = Size(size.width * if (upright) 1.5f else if (wide) 0.62f else 0.42f, size.height * if (upright) 0.62f else if (wide) 0.9f else 0.6f)
+        val reach = Size(size.width * if (wide) 0.62f else 0.42f, size.height * if (wide) 0.9f else 0.6f)
         scale(1f, reach.height / reach.width) {
             drawRect(
                 Brush.radialGradient(0.25f to Dark.copy(alpha = middle), 0.6f to Dark.copy(alpha = middle * 0.88f), 1f to Dark.copy(alpha = 0.55f), radius = reach.width),
@@ -117,11 +104,7 @@ private fun Vignette(middle: Float, wide: Boolean) {
 
 @Composable
 private fun SleepClock() {
-    val size = when (LocalSpace.current) {
-        Space.Upright -> 68.sp
-        Space.Sideways -> 80.sp
-        Space.Roomy -> 128.sp
-    }
+    val size = if (LocalSpace.current == Space.Roomy) 128.sp else 80.sp
     Text(rememberClock(), color = DimGold, fontSize = size, lineHeight = size, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
 }
 

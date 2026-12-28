@@ -58,8 +58,7 @@ internal fun LightsPage(lights: List<Lights>, entities: Map<String, Entity>, tur
     } else if (only != null && space != Space.Roomy) {
         Column(Modifier.fillMaxSize().clip(WellShape).background(Hearth.Well).padding(14.dp), Arrangement.spacedBy(12.dp)) {
             BrightnessLine(only, entities, turnDial, press)
-            if (space == Space.Upright) itsScenes.forEach { Scenes(only, listOf(it), entities, press, Modifier.weight(1f)) }
-            else Scenes(only, itsScenes, entities, press, Modifier.weight(1f))
+            Scenes(only, itsScenes, entities, press, Modifier.weight(1f))
         }
     } else if (space == Space.Roomy) {
         Column(Modifier.fillMaxSize(), Arrangement.spacedBy(space.gap)) {

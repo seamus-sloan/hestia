@@ -107,26 +107,22 @@ internal fun TopBar(
     onScreen: OnScreen?,
     openPlaying: () -> Unit,
 ) {
-    val upright = LocalSpace.current == Space.Upright
     BoxWithConstraints {
         val showsClock = maxWidth >= if (onScreen == null) 860.dp else 1_000.dp
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(if (upright) 6.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (showsClock) Heading(rememberClock(), 30.sp, Modifier.padding(start = 8.dp, end = 10.dp), maxLines = 1)
-                if (room == Room.Theater) {
-                    EVERYDAY_LIGHTS.forEach { lights ->
-                        val on = state.entities[lights.id]?.state == "on"
-                        Lamp(lights.name, on) { viewModel.press(setLight(lights.id, !on)) }
-                    }
-                }
-                Box(Modifier.weight(1f)) { if (onScreen != null && !upright) PlayingPill(onScreen, openPlaying) }
-                RoomMenu(room, goToRoom)
-                if (!upright && room.tv != null) {
-                    PictureMenu(state, viewModel::setPicture)
-                    VolumePill(state, viewModel, volume)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (showsClock) Heading(rememberClock(), 30.sp, Modifier.padding(start = 8.dp, end = 10.dp), maxLines = 1)
+            if (room == Room.Theater) {
+                EVERYDAY_LIGHTS.forEach { lights ->
+                    val on = state.entities[lights.id]?.state == "on"
+                    Lamp(lights.name, on) { viewModel.press(setLight(lights.id, !on)) }
                 }
             }
-            if (onScreen != null && upright) PlayingPill(onScreen, openPlaying, Modifier.fillMaxWidth())
+            Box(Modifier.weight(1f)) { if (onScreen != null) PlayingPill(onScreen, openPlaying) }
+            RoomMenu(room, goToRoom)
+            if (room.tv != null) {
+                PictureMenu(state, viewModel::setPicture)
+                VolumePill(state, viewModel, volume)
+            }
         }
     }
 }
@@ -147,8 +143,8 @@ private fun Lamp(name: String, on: Boolean, onClick: () -> Unit) = Pressable(
 
 /** A way back to what's playing from any other page. */
 @Composable
-private fun PlayingPill(onScreen: OnScreen, onClick: () -> Unit, modifier: Modifier = Modifier) =
-    Pressable(onClick, modifier.height(LocalSpace.current.bar), label = "Open") {
+private fun PlayingPill(onScreen: OnScreen, onClick: () -> Unit) =
+    Pressable(onClick, Modifier.height(LocalSpace.current.bar), label = "Open") {
         Row(
             Modifier.fillMaxHeight().padding(start = 6.dp, end = 20.dp, top = 6.dp, bottom = 6.dp),
             Arrangement.spacedBy(12.dp),
@@ -172,7 +168,7 @@ internal fun RoomMenu(current: Room, onSelect: (Room) -> Unit) = MenuButton(
     button = { open ->
         Pressable(open, Modifier.height(LocalSpace.current.bar), role = Role.DropdownList, label = "Change room") {
             Row(Modifier.padding(start = 16.dp, end = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                if (LocalSpace.current != Space.Upright) Glyph(Icons.Door, null, 22.dp)
+                Glyph(Icons.Door, null, 22.dp)
                 Label(current.name)
                 Glyph(Icons.Down, null, 20.dp)
             }
@@ -261,12 +257,12 @@ internal fun MenuChoice(label: String, selected: Boolean, onClick: () -> Unit) =
 
 /** The room's volume. Tapping the number mutes, and dragging it sideways turns the volume. */
 @Composable
-internal fun VolumePill(state: TheaterState, viewModel: TheaterViewModel, dial: DialState, modifier: Modifier = Modifier) {
+internal fun VolumePill(state: TheaterState, viewModel: TheaterViewModel, dial: DialState) {
     val muted = state.entities[state.tv.speaker]?.flag("is_volume_muted") == true
-    Row(modifier.height(LocalSpace.current.bar).clip(CircleShape).background(Hearth.Well), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.height(LocalSpace.current.bar).clip(CircleShape).background(Hearth.Well), verticalAlignment = Alignment.CenterVertically) {
         IconButton(Icons.Minus, "Volume down", { dial.moveTo(dial.shown - 1) })
         Row(
-            (if (LocalSpace.current == Space.Upright) Modifier.weight(1f) else Modifier)
+            Modifier
                 .fillMaxHeight()
                 .clickable(role = Role.Button, onClickLabel = if (muted) "Unmute" else "Mute") { viewModel.press(state.tv.setMuted(!muted)) }
                 .turns(dial, "Volume", state.tv.maxVolume, travel = 320.dp),

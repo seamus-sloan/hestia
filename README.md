@@ -1,6 +1,6 @@
 # Hestia
 
-Runs a home theater from a tablet or phone: the projector, the receiver, the lights, and picking something to play on the big screen. It talks straight to your own Home Assistant and Jellyfin, with one Kotlin codebase for Android, iPhone and iPad.
+Runs a home theater from a tablet or phone: the projector, the receiver, the lights, and picking something to play on the big screen. It talks straight to your own Home Assistant and Jellyfin, with one Kotlin codebase for Android, iPhone and iPad. It only runs in landscape.
 
 - **Home:** carry on with what you were watching, or let it surprise you.
 - **Movies, Shows and Anime:** your Jellyfin libraries as a wall of posters, played on the projector.

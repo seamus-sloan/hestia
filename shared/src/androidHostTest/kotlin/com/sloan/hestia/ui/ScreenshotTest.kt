@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 
 private val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f))
 
-@Config(qualifiers = "w402dp-h874dp-port-xhdpi")
+@Config(qualifiers = "w874dp-h402dp-land-xhdpi")
 class PhoneScreenshotTest : ScreenshotTest("phone")
 
 @Config(qualifiers = "w1280dp-h800dp-land-mdpi")

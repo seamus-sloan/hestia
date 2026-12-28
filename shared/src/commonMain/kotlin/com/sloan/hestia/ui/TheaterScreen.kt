@@ -10,10 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -62,20 +60,15 @@ internal enum class Page { Home, Movies, Shows, Anime, YouTube, Seerr, Remote, L
 /** What this room's dock holds: every page, or only the lights where there is nothing else. */
 internal val Room.pages get() = if (tv == null) listOf(Page.Lights) else Page.entries.filter { it != Page.Lights || lights.isNotEmpty() }
 
-/** How much room the screen gives: a phone held upright, one on its side, or a tablet. */
+/** How much room the screen gives: a phone or a tablet, both on their side. */
 internal enum class Space(val margin: Dp, val gap: Dp, val bar: Dp) {
-    Upright(margin = 14.dp, gap = 10.dp, bar = 48.dp),
     Sideways(margin = 14.dp, gap = 8.dp, bar = 48.dp),
     Roomy(margin = 40.dp, gap = 16.dp, bar = 56.dp),
 }
 
 internal val LocalSpace = staticCompositionLocalOf { Space.Roomy }
 
-private fun spaceFor(width: Dp, height: Dp) = when {
-    width < 600.dp -> Space.Upright
-    height < 520.dp -> Space.Sideways
-    else -> Space.Roomy
-}
+private fun spaceFor(height: Dp) = if (height < 520.dp) Space.Sideways else Space.Roomy
 
 /** A phone's own volume buttons. They turn the theater's volume while [turn] is set, and the phone's when it isn't. */
 class VolumeButtons {
@@ -145,7 +138,7 @@ internal fun TheaterScreen(
             }
         },
     ) {
-        CompositionLocalProvider(LocalSpace provides spaceFor(maxWidth, maxHeight)) {
+        CompositionLocalProvider(LocalSpace provides spaceFor(maxHeight)) {
             val sleep = remember { MutableTransitionState(false) }.apply { targetState = asleep }
             val hidden = sleep.isIdle && sleep.currentState
             Box(Modifier.fillMaxSize().drawWithContent { if (!hidden) drawContent() }) {
@@ -214,14 +207,6 @@ private fun Frame(
         Status(state, viewModel::dismissProblem, signIn)
         Crossfade(page, Modifier.weight(1f), tween(180), label = "page", content = content)
         if (room.tv != null && state.local.busyWith == null && state.youTube is YouTube.WhoIsWatching) WhoIsWatching(viewModel::press)
-        if (!typing && room.pages.size > 1) {
-            if (space == Space.Upright) {
-                Row(horizontalArrangement = Arrangement.spacedBy(space.gap)) {
-                    VolumePill(state, viewModel, volume, Modifier.weight(1f))
-                    PictureMenu(state, viewModel::setPicture)
-                }
-            }
-            Dock(room.pages, page) { goTo(it) }
-        }
+        if (!typing && room.pages.size > 1) Dock(room.pages, page) { goTo(it) }
     }
 }
