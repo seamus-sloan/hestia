@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.sloan.hestia.TheaterViewModel
 import com.sloan.hestia.gear.App
 import com.sloan.hestia.gear.Key
+import com.sloan.hestia.gear.Mode
 import kotlin.math.abs
 
 private val PAD_SIZE = 440.dp
@@ -55,17 +56,17 @@ private fun apps(viewModel: TheaterViewModel) = listOf(
     RemoteKey("YouTube", Icons.Video) { viewModel.open(App.YouTube) },
 )
 
-/** The screen's own remote, beside what's playing when something is. */
+/** The remote of a screen that is [on] or not, beside what's playing when something is. */
 @Composable
-internal fun RemotePage(onScreen: OnScreen?, viewModel: TheaterViewModel, turnOff: () -> Unit) =
-    if (onScreen == null) IdleRemote(viewModel, turnOff) else PlayingRemote(onScreen, viewModel, turnOff)
+internal fun RemotePage(onScreen: OnScreen?, on: Boolean, viewModel: TheaterViewModel) =
+    if (onScreen == null) IdleRemote(on, viewModel) else PlayingRemote(onScreen, on, viewModel)
 
 @Composable
-private fun PlayingRemote(onScreen: OnScreen, viewModel: TheaterViewModel, turnOff: () -> Unit) {
+private fun PlayingRemote(onScreen: OnScreen, on: Boolean, viewModel: TheaterViewModel) {
     val space = LocalSpace.current
     val keys = @Composable { modifier: Modifier ->
         moves(viewModel).take(2).forEach { KeyBlock(it, modifier) }
-        OffBlock(turnOff, modifier)
+        PowerBlock(on, viewModel::switchTo, modifier)
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val room = DpSize(maxWidth, maxHeight)
@@ -89,7 +90,7 @@ private fun PlayingRemote(onScreen: OnScreen, viewModel: TheaterViewModel, turnO
 
 /** A pad with keys either side of it. */
 @Composable
-private fun IdleRemote(viewModel: TheaterViewModel, turnOff: () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
+private fun IdleRemote(on: Boolean, viewModel: TheaterViewModel) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
     val gap = LocalSpace.current.gap
     val moves = moves(viewModel)
     val apps = apps(viewModel)
@@ -100,25 +101,27 @@ private fun IdleRemote(viewModel: TheaterViewModel, turnOff: () -> Unit) = BoxWi
         Alignment.CenterVertically,
     ) {
         listOf(moves, null, apps).forEach { keys ->
-            if (keys == null) Pad(viewModel::press, pad)
+            if (keys == null) Pad(viewModel::press, pad, okLit = on)
             else Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(gap)) {
                 keys.forEach { KeyBlock(it, Modifier.weight(1f)) }
-                if (keys === apps) OffBlock(turnOff, Modifier.weight(1f))
+                if (keys === apps) PowerBlock(on, viewModel::switchTo, Modifier.weight(1f))
             }
         }
     }
 }
 
 @Composable
-private fun KeyBlock(key: RemoteKey, modifier: Modifier) = Block(key.label, key.icon, modifier, key.press)
+private fun KeyBlock(key: RemoteKey, modifier: Modifier) = Block(key.label, key.icon, modifier, onClick = key.press)
+
+/** Turns the screen on while it is off, and off while it is [on]. */
+@Composable
+internal fun PowerBlock(on: Boolean, switchTo: (Mode) -> Unit, modifier: Modifier = Modifier) =
+    if (on) TurnOff({ switchTo(Mode.Off) }, modifier) { open -> Block("Turn off", Icons.Power, Modifier, onClick = open) }
+    else Block("Turn on", Icons.Power, modifier, lit = true) { switchTo(Mode.Movie) }
 
 @Composable
-private fun OffBlock(turnOff: () -> Unit, modifier: Modifier) =
-    TurnOff(turnOff, modifier) { open -> Block("Turn off", Icons.Power, Modifier, open) }
-
-@Composable
-private fun Block(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) =
-    Pressable(onClick, modifier.fillMaxSize(), shape = RoundedCornerShape(28.dp)) {
+private fun Block(label: String, icon: ImageVector, modifier: Modifier, lit: Boolean = false, onClick: () -> Unit) =
+    Pressable(onClick, modifier.fillMaxSize(), lit, shape = RoundedCornerShape(28.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Glyph(icon, null, 28.dp)
             Text(

@@ -41,7 +41,7 @@ Hestia runs the whole theater from one place: it wakes the projector, sets the r
 - **Replacing what's playing** asks first, wherever the tap was. The next episode button doesn't.
 - **The Bedroom's Samsung TV** plays the library and opens YouTube videos, but doesn't tell which video is on, so those get only the remote. It has no modes, only on and off.
 - **The Living room's Roku TV** does the same, and wakes when something starts. Jellyfin's server can't control its Jellyfin app, so pause, skip and stop press the remote's keys, the bar only shows the place, and captions are changed on the TV. When YouTube asks who's watching, the app presses OK, which picks whoever YouTube suggests. It tells neither its volume nor its picture mode, so neither is shown.
-- **Modes:** Movie, PlayStation and Off, on Home. Off is on Remote too and takes two taps, because it happens once a night.
+- **Modes:** Movie, PlayStation and Off, on Home. Off is on Remote too and takes two taps, because it happens once a night. While the screen is off, that button turns it on instead.
 - **Lights:** the Theater has its own and the Bar's. The Theater's and the Gaming area's have a switch at the top of every Theater page.
 - **The picture mode** is beside the volume in the Theater and the Bedroom. The bedroom's TV offers Filmmaker, Movie, Standard and Dynamic. The projector's choices follow what is playing, and differ between Dolby Vision, HDR and the rest.
 - **The volume has a ceiling** in each room (`Tv.maxVolume`), whatever the finger does.

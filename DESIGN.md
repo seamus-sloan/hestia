@@ -228,7 +228,7 @@ Only something that would end the film asks first. A Raised card over a dimmed p
 The fire behind every page (`Glow.kt`). Its height follows the volume, or the lights in a room without any, and a ring of light spreads through it when that changes. It darkens while something plays and stops while the app sleeps. It is drawn at an eighth of its size and stretched, because a tablet can't fill the screen with this many gradients in time.
 
 ### The Pad
-Four arrows around OK (`RemotePage.kt`). A swipe anywhere on it, OK included, moves one step that way as soon as the finger has gone 32dp. Anything shorter is still a tap on whatever is under it.
+Four arrows around OK (`RemotePage.kt`). A swipe anywhere on it, OK included, moves one step that way as soon as the finger has gone 32dp. Anything shorter is still a tap on whatever is under it. OK is lit while nothing plays; while the screen is off, Turn on is lit instead.
 
 ### The Player
 What the Remote page shows beside the pad while something plays (`Player.kt`): the picture, the name, how far in it is, and the controls. Pause is the only lit control, so the pad's OK rests until nothing plays. Next episode shows only when there is one. Dragging the bar jumps when the finger lets go. A video that doesn't tell its length gets only pause and stop.
