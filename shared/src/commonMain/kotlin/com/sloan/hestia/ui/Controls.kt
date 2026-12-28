@@ -2,6 +2,7 @@ package com.sloan.hestia.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -46,7 +47,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Something to press, dark until it is [lit]. What's inside takes the colour that reads on it. */
+/** Something to press, or to hold when there is an [onHold], dark until it is [lit]. What's inside takes the colour that reads on it. */
 @Composable
 internal fun Pressable(
     onClick: () -> Unit,
@@ -56,12 +57,14 @@ internal fun Pressable(
     rest: Color = Hearth.Well,
     role: Role = Role.Button,
     label: String? = null,
+    onHold: (() -> Unit)? = null,
+    holdLabel: String? = null,
     content: @Composable () -> Unit,
 ) = Box(
     modifier
         .clip(shape)
         .then(if (lit) Modifier.background(Hearth.Ember) else Modifier.background(rest))
-        .clickable(role = role, onClickLabel = label, onClick = onClick),
+        .combinedClickable(role = role, onClickLabel = label, onLongClickLabel = holdLabel, onLongClick = onHold, onClick = onClick),
     Alignment.Center,
 ) { CompositionLocalProvider(LocalContentColor provides if (lit) Hearth.Ink else Hearth.Cream, content = content) }
 

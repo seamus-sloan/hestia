@@ -56,17 +56,19 @@ private fun apps(viewModel: TheaterViewModel) = listOf(
     RemoteKey("YouTube", Icons.Video) { viewModel.open(App.YouTube) },
 )
 
-/** The remote of a screen that is [on] or not, beside what's playing when something is. */
+/** The remote of a screen that is [on] or can be turned on, beside what's playing when something is. */
 @Composable
-internal fun RemotePage(onScreen: OnScreen?, on: Boolean, viewModel: TheaterViewModel) =
-    if (onScreen == null) IdleRemote(on, viewModel) else PlayingRemote(onScreen, on, viewModel)
+internal fun RemotePage(onScreen: OnScreen?, on: Boolean, turnOffs: TurnOffs, viewModel: TheaterViewModel) {
+    val power = @Composable { modifier: Modifier -> PowerBlock(on, { viewModel.switchTo(Mode.Movie) }, turnOffs, modifier) }
+    if (onScreen == null) IdleRemote(viewModel, okLit = on, power) else PlayingRemote(onScreen, viewModel, power)
+}
 
 @Composable
-private fun PlayingRemote(onScreen: OnScreen, on: Boolean, viewModel: TheaterViewModel) {
+private fun PlayingRemote(onScreen: OnScreen, viewModel: TheaterViewModel, power: @Composable (Modifier) -> Unit) {
     val space = LocalSpace.current
     val keys = @Composable { modifier: Modifier ->
         moves(viewModel).take(2).forEach { KeyBlock(it, modifier) }
-        PowerBlock(on, viewModel::switchTo, modifier)
+        power(modifier)
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val room = DpSize(maxWidth, maxHeight)
@@ -90,7 +92,7 @@ private fun PlayingRemote(onScreen: OnScreen, on: Boolean, viewModel: TheaterVie
 
 /** A pad with keys either side of it. */
 @Composable
-private fun IdleRemote(on: Boolean, viewModel: TheaterViewModel) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
+private fun IdleRemote(viewModel: TheaterViewModel, okLit: Boolean, power: @Composable (Modifier) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
     val gap = LocalSpace.current.gap
     val moves = moves(viewModel)
     val apps = apps(viewModel)
@@ -101,10 +103,10 @@ private fun IdleRemote(on: Boolean, viewModel: TheaterViewModel) = BoxWithConstr
         Alignment.CenterVertically,
     ) {
         listOf(moves, null, apps).forEach { keys ->
-            if (keys == null) Pad(viewModel::press, pad, okLit = on)
+            if (keys == null) Pad(viewModel::press, pad, okLit)
             else Column(Modifier.weight(1f).fillMaxHeight(), Arrangement.spacedBy(gap)) {
                 keys.forEach { KeyBlock(it, Modifier.weight(1f)) }
-                if (keys === apps) PowerBlock(on, viewModel::switchTo, Modifier.weight(1f))
+                if (keys === apps) power(Modifier.weight(1f))
             }
         }
     }
@@ -115,13 +117,13 @@ private fun KeyBlock(key: RemoteKey, modifier: Modifier) = Block(key.label, key.
 
 /** Turns the screen on while it is off, and off while it is [on]. */
 @Composable
-internal fun PowerBlock(on: Boolean, switchTo: (Mode) -> Unit, modifier: Modifier = Modifier) =
-    if (on) TurnOff({ switchTo(Mode.Off) }, modifier) { open -> Block("Turn off", Icons.Power, Modifier, onClick = open) }
-    else Block("Turn on", Icons.Power, modifier, lit = true) { switchTo(Mode.Movie) }
+internal fun PowerBlock(on: Boolean, turnOn: () -> Unit, turnOffs: TurnOffs, modifier: Modifier = Modifier) =
+    if (on) TurnOff(turnOffs, modifier) { open -> Block("Turn off", Icons.Power, Modifier, onHold = turnOffs.everything, onClick = open) }
+    else Block("Turn on", Icons.Power, modifier, lit = true, onClick = turnOn)
 
 @Composable
-private fun Block(label: String, icon: ImageVector, modifier: Modifier, lit: Boolean = false, onClick: () -> Unit) =
-    Pressable(onClick, modifier.fillMaxSize(), lit, shape = RoundedCornerShape(28.dp)) {
+private fun Block(label: String, icon: ImageVector, modifier: Modifier, lit: Boolean = false, onHold: (() -> Unit)? = null, onClick: () -> Unit) =
+    Pressable(onClick, modifier.fillMaxSize(), lit, RoundedCornerShape(28.dp), onHold = onHold, holdLabel = EVERYTHING_OFF) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Glyph(icon, null, 28.dp)
             Text(

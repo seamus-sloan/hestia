@@ -8,6 +8,9 @@ import kotlin.time.Duration
 interface Stage {
     suspend fun switchTo(mode: Mode)
 
+    /** Turns off everything but the lights. */
+    suspend fun turnScreenOff() = switchTo(Mode.Off)
+
     /** Gets the room ready, starts an item from the library [from] into it, and returns once it is playing. */
     suspend fun play(itemId: String, from: Duration = Duration.ZERO)
 

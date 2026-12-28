@@ -8,6 +8,7 @@ import com.sloan.hestia.gear.Mode
 import com.sloan.hestia.gear.PROJECTOR
 import com.sloan.hestia.gear.PROJECTOR_CAST
 import com.sloan.hestia.gear.RECEIVER
+import com.sloan.hestia.gear.SCREEN_OFF
 import com.sloan.hestia.gear.ServiceCall
 import com.sloan.hestia.gear.WAKE_PROJECTOR
 import com.sloan.hestia.gear.YouTube
@@ -45,6 +46,8 @@ class Theater(private val gear: Gear, private val jellyfin: ProjectorPlayer) : S
 
     /** Tries every step of [mode], then throws the first [GearException] if any step failed. */
     override suspend fun switchTo(mode: Mode) = switchTo(mode, callsFor(mode)) {}
+
+    override suspend fun turnScreenOff() = run(SCREEN_OFF)
 
     /** Runs [show] as soon as the theater is ready for a film, while the receiver is still settling. */
     private suspend fun getReadyTo(show: suspend () -> Unit) = switchTo(Mode.Movie, callsToShow(), show)

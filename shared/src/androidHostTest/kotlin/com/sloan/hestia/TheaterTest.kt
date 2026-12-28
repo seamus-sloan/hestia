@@ -234,6 +234,17 @@ class TheaterTest : DescribeSpec({
             }
         }
 
+        it("leaves the lights alone when only the screen turns off") {
+            runTest {
+                val fake = FakeTheater()
+                theater(fake).turnScreenOff()
+                fake.calls shouldBe listOf(
+                    ServiceCall("media_player", "turn_off", PROJECTOR),
+                    ServiceCall("media_player", "turn_off", RECEIVER),
+                )
+            }
+        }
+
         it("lets a sleeping projector sleep when turning everything off") {
             runTest {
                 val fake = FakeTheater(wakesNeeded = 1)

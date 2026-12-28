@@ -217,20 +217,30 @@ private fun MenuButton(button: @Composable (open: () -> Unit) -> Unit, choices: 
     }
 }
 
-/** Turning the theater off takes two taps, because it happens once a night. [button] opens the menu with the second. */
+/** What turning a room off can mean. [screen] leaves the lights on, and is null in a room without any. */
+internal class TurnOffs(val everything: () -> Unit, val screen: (() -> Unit)? = null)
+
+/**
+ * Turning a room off takes two taps or holding the [button], because it happens once a night. A tap opens the menu
+ * with the second.
+ */
 @Composable
-internal fun TurnOff(turnOff: () -> Unit, modifier: Modifier = Modifier, button: @Composable (open: () -> Unit) -> Unit) {
+internal fun TurnOff(turnOffs: TurnOffs, modifier: Modifier = Modifier, button: @Composable (open: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    fun choose(turnOff: () -> Unit) {
+        open = false
+        turnOff()
+    }
     Box(modifier) {
         button { open = true }
         Menu(open, { open = false }) {
-            MenuChoice("Turn everything off", selected = false) {
-                open = false
-                turnOff()
-            }
+            turnOffs.screen?.let { MenuChoice("Turn off, lights stay on", selected = false) { choose(it) } }
+            MenuChoice(EVERYTHING_OFF, selected = false) { choose(turnOffs.everything) }
         }
     }
 }
+
+internal const val EVERYTHING_OFF = "Turn everything off"
 
 @Composable
 internal fun Menu(open: Boolean, onDismiss: () -> Unit, choices: @Composable () -> Unit) = DropdownMenu(

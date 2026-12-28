@@ -20,14 +20,17 @@ data class ServiceCall(
     val data: Map<String, Any> = emptyMap(),
 )
 
+/** Turns off the theater's picture and sound, and leaves its lights. */
+val SCREEN_OFF = listOf(
+    ServiceCall("media_player", "turn_off", PROJECTOR),
+    ServiceCall("media_player", "turn_off", RECEIVER),
+)
+
 /** Returns the calls that put a theater whose projector is awake in [mode], in the order they must run. */
 fun callsFor(mode: Mode): List<ServiceCall> = when (mode) {
     Mode.Movie -> watch(receiverSource = "TV Audio", projectorSource = "Home")
     Mode.PlayStation -> watch(receiverSource = "PlayStation 5", projectorSource = "HDMI 3")
-    Mode.Off -> listOf(
-        ServiceCall("media_player", "turn_off", PROJECTOR),
-        ServiceCall("media_player", "turn_off", RECEIVER),
-    ) + Room.Theater.lights.map { setLight(it.id, on = false) }
+    Mode.Off -> SCREEN_OFF + Room.Theater.lights.map { setLight(it.id, on = false) }
 }
 
 private fun watch(receiverSource: String, projectorSource: String) = listOf(
