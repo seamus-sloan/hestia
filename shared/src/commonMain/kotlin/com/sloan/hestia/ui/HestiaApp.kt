@@ -11,6 +11,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil3.ImageLoader
+import coil3.annotation.ExperimentalCoilApi
+import coil3.compose.setSingletonImageLoaderFactory
+import coil3.network.ktor3.KtorNetworkFetcherFactory
 import com.sloan.hestia.CredentialStore
 import com.sloan.hestia.Credentials
 import com.sloan.hestia.JELLYFIN
@@ -28,9 +32,13 @@ import com.sloan.hestia.theaterHttp
 import io.ktor.client.HttpClient
 
 /** The whole app. Asks for whatever sign-in [store] is missing, then shows the theater. */
+@OptIn(ExperimentalCoilApi::class)
 @Composable
 fun HestiaApp(store: CredentialStore, volumeButtons: VolumeButtons = VolumeButtons()) = TheaterTheme {
     val http = remember { theaterHttp() }
+    setSingletonImageLoaderFactory { context ->
+        ImageLoader.Builder(context).components { add(KtorNetworkFetcherFactory(http)) }.build()
+    }
     var credentials by remember { mutableStateOf(store.load()) }
     fun keep(change: Credentials.() -> Credentials) {
         credentials = store.load().change().also(store::save)

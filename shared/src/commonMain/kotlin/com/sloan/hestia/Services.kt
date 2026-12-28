@@ -16,6 +16,13 @@ const val HOME_ASSISTANT = Env.HOME_ASSISTANT_URL
 const val JELLYFIN = Env.JELLYFIN_URL
 const val SEERR = Env.SEERR_URL
 
+/** The address outside the home of each server that has one, by its address at home. */
+internal val EXTERNAL = mapOf(
+    HOME_ASSISTANT to Env.HOME_ASSISTANT_EXTERNAL_URL,
+    JELLYFIN to Env.JELLYFIN_EXTERNAL_URL,
+    SEERR to Env.SEERR_EXTERNAL_URL,
+).filterValues(String::isNotEmpty)
+
 /** What this device remembers: what it signs in with, null until it has, and the [room] it is used in. */
 @Serializable
 data class Credentials(

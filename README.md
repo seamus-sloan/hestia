@@ -26,6 +26,10 @@ Your servers, Home Assistant entities and Google client are built in from `.env`
 cp .env.example .env    # then fill it in
 ```
 
+### Away from home
+
+Home Assistant, Jellyfin and Seerr can each have a second address in `.env`, such as `HOME_ASSISTANT_EXTERNAL_URL`. The app asks both and uses whichever answers first. An address over [Tailscale](https://tailscale.com) works while Tailscale is on. The bedroom TV has no second address, so starting its apps and changing its picture need the home network, or a Tailscale subnet route to it.
+
 ### Android
 
 Needs JDK 21 and the Android SDK.
