@@ -47,7 +47,7 @@ Hestia runs the whole theater from one place: it wakes the projector, sets the r
 - **The volume has a ceiling** in each room (`Tv.maxVolume`), whatever the finger does.
 - **An Android device's volume buttons** turn the theater's volume while the app is open there and the receiver is on. iOS has no way to do this.
 - **A finger wins over the device for two seconds,** so a dial never jumps back while the receiver catches up.
-- **After five minutes without a touch,** the app shows a sleep screen that keeps moving so nothing burns in.
+- **After five minutes without a touch,** the app shows a sleep screen that keeps moving so nothing burns in. On Android it keeps the screen on, but on battery it lets the tablet turn it off after half an hour without a touch when nothing is playing.
 - **YouTube** allows 100 searches a day, has no home feed, Watch Later or history, and counts a video for the profile picked on the projector. When it asks who's watching, Hestia opens the video again, which plays it as the last profile used.
 - **PlayStation** is only an input. The app can't launch games or show what is being played.
 - **Next:** the TV in the living room.

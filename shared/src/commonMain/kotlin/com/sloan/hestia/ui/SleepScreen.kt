@@ -62,10 +62,11 @@ private val DimGold = Color(0xFFFFD7A8)
 @Composable
 internal fun SleepScreen(onScreen: OnScreen?, playing: Boolean, library: List<Title>, posterUrl: (String) -> String) =
     Box(Modifier.fillMaxSize().background(Dark)) {
-        Drift(library, posterUrl)
+        val seconds = rememberSeconds()
+        Drift(library, posterUrl, seconds)
         val busy = onScreen != null || playing
         Vignette(if (busy) 0.97f else 0.85f, wide = busy)
-        Wandering {
+        Wandering(seconds) {
             if (!busy) SleepClock()
             else Row(horizontalArrangement = Arrangement.spacedBy(if (LocalSpace.current == Space.Roomy) 48.dp else 32.dp), verticalAlignment = Alignment.CenterVertically) {
                 Picture(onScreen)
@@ -76,13 +77,12 @@ internal fun SleepScreen(onScreen: OnScreen?, playing: Boolean, library: List<Ti
 
 /** Keeps [content] slowly moving, so it can't burn into the screen. */
 @Composable
-private fun BoxScope.Wandering(content: @Composable () -> Unit) {
-    val seconds by rememberSeconds()
+private fun BoxScope.Wandering(seconds: FloatState, content: @Composable () -> Unit) {
     val reach = if (LocalSpace.current == Space.Roomy) 60.dp else 24.dp
     Box(
         Modifier.align(Alignment.Center).graphicsLayer {
-            translationX = sin(seconds / 47f) * reach.toPx()
-            translationY = cos(seconds / 71f) * reach.toPx()
+            translationX = sin(seconds.floatValue / 47f) * reach.toPx()
+            translationY = cos(seconds.floatValue / 71f) * reach.toPx()
         },
     ) { content() }
 }
@@ -142,27 +142,26 @@ internal fun ending(film: NowPlaying, now: Instant, zone: TimeZone): String =
     else "${film.timeLeft}, ends at ${clockText((now + film.length - film.position).toLocalDateTime(zone).time)}"
 
 @Composable
-private fun Drift(library: List<Title>, posterUrl: (String) -> String) {
+private fun Drift(library: List<Title>, posterUrl: (String) -> String, seconds: FloatState) {
     if (library.isEmpty()) return
     val shuffled = remember(library) { library.shuffled() }
-    val drifted = rememberSeconds(DRIFT_DP_PER_SECOND)
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(GAP)) {
         repeat(ROWS) { row ->
-            DriftingRow(shuffled, posterUrl, start = row * shuffled.size / ROWS, drifted, Modifier.weight(1f))
+            DriftingRow(shuffled, posterUrl, start = row * shuffled.size / ROWS, seconds, Modifier.weight(1f))
         }
     }
 }
 
 /** Slides a few posters as one, and only lays them out again when one has left and the next is due. */
 @Composable
-private fun DriftingRow(titles: List<Title>, posterUrl: (String) -> String, start: Int, drifted: FloatState, modifier: Modifier) =
+private fun DriftingRow(titles: List<Title>, posterUrl: (String) -> String, start: Int, seconds: FloatState, modifier: Modifier) =
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val poster = maxHeight * 2 / 3
         val step = poster + GAP
         val slots = (maxWidth / step).toInt() + 2
-        val gone by remember(step) { derivedStateOf { (drifted.floatValue / step.value).toInt() } }
+        val gone by remember(step) { derivedStateOf { (seconds.floatValue * DRIFT_DP_PER_SECOND / step.value).toInt() } }
         Row(
-            Modifier.wrapContentWidth(Alignment.Start, unbounded = true).graphicsLayer { translationX = (step * gone - drifted.floatValue.dp).toPx() },
+            Modifier.wrapContentWidth(Alignment.Start, unbounded = true).graphicsLayer { translationX = (step * gone - (seconds.floatValue * DRIFT_DP_PER_SECOND).dp).toPx() },
             Arrangement.spacedBy(GAP),
         ) {
             repeat(slots) { slot ->

@@ -30,8 +30,10 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 
-private const val FRAME_NANOS = 33_000_000L
+/** With the wait for the next frame, about a thirtieth of a second. */
+private const val REST_MILLIS = 25L
 private const val SHRINK = 8
 private const val SQUASH = 1.2f
 
@@ -44,7 +46,10 @@ private val Heat = arrayOf(
     1f to Color(0xFF2B0913),
 )
 
-/** Seconds that pass at [speed] while this is on screen, about 30 times a second. They stand still at 0 and when motion is turned off. */
+/**
+ * Seconds that pass at [speed] while this is on screen, about 30 times a second. They stand still at 0 and when motion
+ * is turned off. Two of these take turns and draw twice as often, so whatever is on screen together shares one.
+ */
 @Composable
 internal fun rememberSeconds(speed: Float = 1f): FloatState {
     val seconds = remember { mutableFloatStateOf(0f) }
@@ -52,8 +57,8 @@ internal fun rememberSeconds(speed: Float = 1f): FloatState {
         if (speed == 0f || currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
         var last = withFrameNanos { it }
         while (true) {
+            delay(REST_MILLIS)
             val now = withFrameNanos { it }
-            if (now - last < FRAME_NANOS) continue
             seconds.floatValue += speed * (now - last) / 1_000_000_000f
             last = now
         }

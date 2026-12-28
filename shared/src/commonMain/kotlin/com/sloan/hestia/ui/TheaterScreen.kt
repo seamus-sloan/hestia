@@ -51,6 +51,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.delay
 
 private val SLEEP_AFTER = 5.minutes
+private val LEFT_ALONE_AFTER = 30.minutes
 
 /** How much darker the fire is while something plays, for a dark room. */
 private const val DIMMED_FOR_FILM = 0.5f
@@ -96,6 +97,7 @@ internal fun TheaterScreen(
     viewModel: TheaterViewModel,
     signIn: SignInAgain,
     volumeButtons: VolumeButtons,
+    onLeftAlone: (Boolean) -> Unit,
     requests: @Composable () -> Unit,
     youTube: @Composable (onPlay: (Video) -> Unit) -> Unit,
 ) {
@@ -131,6 +133,7 @@ internal fun TheaterScreen(
         delay(SLEEP_AFTER)
         asleep = true
     }
+    LeftAlone(touches, playing = showing || state.mode == Mode.PlayStation, onLeftAlone)
     BoxWithConstraints(
         Modifier.fillMaxSize().pointerInput(Unit) {
             awaitPointerEventScope {
@@ -188,6 +191,15 @@ internal fun TheaterScreen(
             }
         }
     }
+}
+
+/** Tells [onLeftAlone] when nobody has touched the app for half an hour and nothing is [playing], and when that ends. */
+@Composable
+internal fun LeftAlone(touches: Int, playing: Boolean, onLeftAlone: (Boolean) -> Unit) = LaunchedEffect(touches, playing) {
+    onLeftAlone(false)
+    if (playing) return@LaunchedEffect
+    delay(LEFT_ALONE_AFTER)
+    onLeftAlone(true)
 }
 
 /** What stays around every page: the bar above, the dock below, and whatever needs saying in between. */

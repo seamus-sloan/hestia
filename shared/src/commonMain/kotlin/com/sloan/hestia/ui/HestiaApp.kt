@@ -31,10 +31,13 @@ import com.sloan.hestia.gear.Tv
 import com.sloan.hestia.theaterHttp
 import io.ktor.client.HttpClient
 
-/** The whole app. Asks for whatever sign-in [store] is missing, then shows the theater. */
+/**
+ * The whole app. Asks for whatever sign-in [store] is missing, then shows the theater. [onLeftAlone] learns when nobody
+ * needs the screen any more, and when somebody does again.
+ */
 @OptIn(ExperimentalCoilApi::class)
 @Composable
-fun HestiaApp(store: CredentialStore, volumeButtons: VolumeButtons = VolumeButtons()) = TheaterTheme {
+fun HestiaApp(store: CredentialStore, volumeButtons: VolumeButtons = VolumeButtons(), onLeftAlone: (Boolean) -> Unit = {}) = TheaterTheme {
     val http = remember { theaterHttp() }
     setSingletonImageLoaderFactory { context ->
         ImageLoader.Builder(context).components { add(KtorNetworkFetcherFactory(http)) }.build()
@@ -65,6 +68,7 @@ fun HestiaApp(store: CredentialStore, volumeButtons: VolumeButtons = VolumeButto
                     jellyfin = { keep { copy(jellyfinToken = null) } },
                 ),
                 volumeButtons = volumeButtons,
+                onLeftAlone = onLeftAlone,
                 requests = { Requests(http, credentials.seerrCookie, jellyfinToken) { keep { copy(seerrCookie = it) } } },
                 youTube = { onPlay ->
                     YouTubePage(http, credentials.youTube, { keep { copy(youTube = it) } }, onPlay)
