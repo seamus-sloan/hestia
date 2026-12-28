@@ -1,5 +1,6 @@
 version: 1
 bundleID: com.sloan.hestia
 infoPath: build/Info.plist
+iconPath: Assets.xcassets/AppIcon.appiconset/icon.png
 resources:
   - compose-resources
