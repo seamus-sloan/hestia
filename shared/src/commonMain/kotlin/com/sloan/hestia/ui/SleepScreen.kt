@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -77,12 +78,14 @@ internal fun SleepScreen(onScreen: OnScreen?, playing: Boolean, library: List<Ti
 
 /** Keeps [content] slowly moving, so it can't burn into the screen. */
 @Composable
-private fun BoxScope.Wandering(seconds: FloatState, content: @Composable () -> Unit) {
+internal fun BoxScope.Wandering(seconds: FloatState, content: @Composable () -> Unit) {
     val reach = if (LocalSpace.current == Space.Roomy) 60.dp else 24.dp
     Box(
         Modifier.align(Alignment.Center).graphicsLayer {
             translationX = sin(seconds.floatValue / 47f) * reach.toPx()
             translationY = cos(seconds.floatValue / 71f) * reach.toPx()
+            // Moves one picture of the text. Drawn afresh, each character would snap to a whole pixel at its own moment.
+            compositingStrategy = CompositingStrategy.Offscreen
         },
     ) { content() }
 }
