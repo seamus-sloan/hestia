@@ -4,8 +4,10 @@ import com.sloan.hestia.gear.App
 import com.sloan.hestia.gear.Entity
 import com.sloan.hestia.gear.Gear
 import com.sloan.hestia.gear.GearException
+import com.sloan.hestia.gear.Key
 import com.sloan.hestia.gear.Mode
 import com.sloan.hestia.gear.ServiceCall
+import com.sloan.hestia.gear.Tv
 import com.sloan.hestia.library.NowPlaying
 import com.sloan.hestia.library.Player
 import com.sloan.hestia.library.ProjectorPlayer
@@ -15,12 +17,20 @@ import io.kotest.matchers.shouldBe
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
-/** A Roku TV whose Jellyfin says what it plays only after [checksUntilPlaying] questions. */
-private class FakeRoku(private var checksUntilPlaying: Int = 0) : Gear, ProjectorPlayer {
+private val OK = Tv.LivingRoom.press(Key.Ok)
+
+/**
+ * A Roku TV whose Jellyfin says what it plays only after [checksUntilPlaying] questions, and whose YouTube plays once
+ * OK was pressed [oksNeeded] times, as it asks who's watching and misses keys while it loads.
+ */
+private class FakeRoku(private var checksUntilPlaying: Int = 0, private val oksNeeded: Int = 0) : Gear, ProjectorPlayer {
     val calls = mutableListOf<ServiceCall>()
 
-    override fun entity(entityId: String): Entity? = null
+    override fun entity(entityId: String) =
+        Entity(if (calls.count { it == OK } >= oksNeeded) "playing" else "on", JsonObject(mapOf("app_name" to JsonPrimitive("YouTube"))))
 
     override suspend fun call(call: ServiceCall) {
         calls += call
@@ -63,7 +73,24 @@ class LivingRoomTest : DescribeSpec({
             runTest {
                 val fake = FakeRoku()
                 LivingRoom(fake, fake).watch("https://www.youtube.com/watch?v=abc")
-                fake.calls shouldBe listOf(launch("837", "content_id" to "abc", "media_type" to "video"))
+                fake.calls.first() shouldBe launch("837", "content_id" to "abc", "media_type" to "video")
+            }
+        }
+
+        (0..2).forEach { needed ->
+            it("presses ok $needed times when the video needs that to start") {
+                runTest {
+                    val fake = FakeRoku(oksNeeded = needed)
+                    LivingRoom(fake, fake).watch("https://youtu.be/abc")
+                    fake.calls.count { it == OK } shouldBe needed
+                }
+            }
+        }
+
+        it("gives up when the video never starts") {
+            runTest {
+                val fake = FakeRoku(oksNeeded = Int.MAX_VALUE)
+                shouldThrow<GearException> { LivingRoom(fake, fake).watch("https://youtu.be/abc") }
             }
         }
     }
