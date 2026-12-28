@@ -238,7 +238,7 @@ Posters drift past a dark vignette with a slowly wandering clock. While somethin
 
 ### Motion
 - Pages crossfade in 180ms. The glow follows the volume over 600ms and darkens over 1.2s.
-- The fire and the drifting posters run at about 30 frames a second, and stand still when the device turns animations off.
+- The fire runs at about 30 frames a second and the sleep screen at 15, which takes 40% less of the tablet's processor than 30. Both stand still when the device turns animations off.
 
 ## Do's and Don'ts
 

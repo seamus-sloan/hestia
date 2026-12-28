@@ -62,7 +62,7 @@ private val DimGold = Color(0xFFFFD7A8)
 @Composable
 internal fun SleepScreen(onScreen: OnScreen?, playing: Boolean, library: List<Title>, posterUrl: (String) -> String) =
     Box(Modifier.fillMaxSize().background(Dark)) {
-        val seconds = rememberSeconds()
+        val seconds = rememberSeconds(calm = true)
         Drift(library, posterUrl, seconds)
         val busy = onScreen != null || playing
         Vignette(if (busy) 0.97f else 0.85f, wide = busy)

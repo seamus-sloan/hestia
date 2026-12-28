@@ -32,8 +32,9 @@ import kotlin.math.sin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 
-/** With the wait for the next frame, about a thirtieth of a second. */
+/** How long to rest between frames. With the wait for the next one, that makes about 30 a second, or 15 when calm. */
 private const val REST_MILLIS = 25L
+private const val CALM_REST_MILLIS = 58L
 private const val SHRINK = 8
 private const val SQUASH = 1.2f
 
@@ -47,17 +48,17 @@ private val Heat = arrayOf(
 )
 
 /**
- * Seconds that pass at [speed] while this is on screen, about 30 times a second. They stand still at 0 and when motion
- * is turned off. Two of these take turns and draw twice as often, so whatever is on screen together shares one.
+ * Seconds that pass at [speed] while this is on screen, about 30 times a second, or half that when [calm] to save the
+ * battery. They stand still at 0 and when motion is turned off.
  */
 @Composable
-internal fun rememberSeconds(speed: Float = 1f): FloatState {
+internal fun rememberSeconds(speed: Float = 1f, calm: Boolean = false): FloatState {
     val seconds = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(speed) {
         if (speed == 0f || currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
         var last = withFrameNanos { it }
         while (true) {
-            delay(REST_MILLIS)
+            delay(if (calm) CALM_REST_MILLIS else REST_MILLIS)
             val now = withFrameNanos { it }
             seconds.floatValue += speed * (now - last) / 1_000_000_000f
             last = now
