@@ -4,8 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import io.kotest.matchers.collections.shouldContainExactly
 import org.junit.Rule
 import org.junit.Test
@@ -18,25 +20,36 @@ class PowerBlockTest {
     private var on by mutableStateOf(false)
     private val switched = mutableListOf<String>()
 
-    private fun show() = compose.setContent { PowerBlock(on, { switched += "on" }, TurnOffs({ switched += "off" })) }
+    private fun show() = compose.setContent {
+        PowerBlock(on, { switched += "screen on" }, { switched += "screen off" }, { switched += "everything off" })
+    }
 
     @Test
-    fun `turns a screen that is off on with one tap`() {
+    fun `turns the screen on while it is off`() {
         show()
 
         compose.onNodeWithText("Turn on").performClick()
 
-        compose.runOnIdle { switched.shouldContainExactly("on") }
+        compose.runOnIdle { switched.shouldContainExactly("screen on") }
     }
 
     @Test
-    fun `offers to turn off once the screen is on`() {
+    fun `turns only the screen off with a tap once it is on`() {
         show()
 
         on = true
         compose.onNodeWithText("Turn off").performClick()
-        compose.onNodeWithText("Turn everything off").performClick()
 
-        compose.runOnIdle { switched.shouldContainExactly("off") }
+        compose.runOnIdle { switched.shouldContainExactly("screen off") }
+    }
+
+    @Test
+    fun `turns everything off when held`() {
+        on = true
+        show()
+
+        compose.onNodeWithText("Turn off").performTouchInput { longClick() }
+
+        compose.runOnIdle { switched.shouldContainExactly("everything off") }
     }
 }

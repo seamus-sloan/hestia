@@ -169,7 +169,7 @@ internal fun TheaterScreen(
                             if (state.tv != Tv.Theater) goTo(Page.Remote)
                         }
                         Page.Seerr -> requests()
-                        Page.Remote -> RemotePage(onScreen, on = state.mode != Mode.Off, viewModel.turnOffs(state.tv), viewModel)
+                        Page.Remote -> RemotePage(onScreen, on = state.mode != Mode.Off, viewModel)
                         Page.Lights -> LightsPage(room.lights, state.entities, viewModel::turnDial, viewModel::press)
                     }
                 }

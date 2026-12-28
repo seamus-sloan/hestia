@@ -43,7 +43,7 @@ import com.sloan.hestia.library.UpNext
 
 private const val ARRIVALS_PER_SHELF = 6
 
-private class Action(val label: String, val icon: ImageVector, val lit: Boolean = false, val turnOffs: TurnOffs? = null, val run: () -> Unit = {})
+private class Action(val label: String, val icon: ImageVector, val lit: Boolean = false, val hold: (() -> Unit)? = null, val run: () -> Unit)
 
 /** Where the app opens: what to carry on with, the things done every night, and what's new. */
 @Composable
@@ -92,13 +92,10 @@ private fun actions(state: TheaterState, viewModel: TheaterViewModel, goTo: (Pag
         Tv.Bedroom, Tv.LivingRoom -> listOf(Action("Turn on", Icons.Tv, lit = state.mode == Mode.Movie) { viewModel.switchTo(Mode.Movie) })
     }
     return modes + listOf(
-        Action("Turn off", Icons.Power, turnOffs = viewModel.turnOffs(state.tv)),
+        Action("Turn off", Icons.Power, hold = { viewModel.switchTo(Mode.Off) }) { viewModel.turnScreenOff() },
         Action("Surprise me", Icons.Shuffle) { unwatched.randomOrNull()?.let { goTo(Page.Movies, it.id) } },
     )
 }
-
-internal fun TheaterViewModel.turnOffs(tv: Tv) =
-    TurnOffs(everything = { switchTo(Mode.Off) }, screen = if (tv == Tv.Theater) ::turnScreenOff else null)
 
 private val Shelf.page get() = Page.valueOf(name)
 
@@ -145,17 +142,12 @@ private fun RemoveMenu(name: String, onRemove: () -> Unit) {
 }
 
 @Composable
-private fun ActionPill(action: Action, modifier: Modifier) =
-    if (action.turnOffs != null) TurnOff(action.turnOffs, modifier) { open -> ActionPill(action, Modifier.fillMaxWidth(), open) }
-    else ActionPill(action, modifier, action.run)
-
-@Composable
-private fun ActionPill(action: Action, modifier: Modifier, onClick: () -> Unit) = Pressable(
-    onClick,
+private fun ActionPill(action: Action, modifier: Modifier) = Pressable(
+    action.run,
     modifier.height(LocalSpace.current.bar),
     action.lit,
-    onHold = action.turnOffs?.everything,
-    holdLabel = EVERYTHING_OFF,
+    onHold = action.hold,
+    holdLabel = "Turn everything off",
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Glyph(action.icon, null, 23.dp)

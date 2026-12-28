@@ -58,8 +58,10 @@ private fun apps(viewModel: TheaterViewModel) = listOf(
 
 /** The remote of a screen that is [on] or can be turned on, beside what's playing when something is. */
 @Composable
-internal fun RemotePage(onScreen: OnScreen?, on: Boolean, turnOffs: TurnOffs, viewModel: TheaterViewModel) {
-    val power = @Composable { modifier: Modifier -> PowerBlock(on, { viewModel.switchTo(Mode.Movie) }, turnOffs, modifier) }
+internal fun RemotePage(onScreen: OnScreen?, on: Boolean, viewModel: TheaterViewModel) {
+    val power = @Composable { modifier: Modifier ->
+        PowerBlock(on, { viewModel.switchTo(Mode.Movie) }, viewModel::turnScreenOff, { viewModel.switchTo(Mode.Off) }, modifier)
+    }
     if (onScreen == null) IdleRemote(viewModel, okLit = on, power) else PlayingRemote(onScreen, viewModel, power)
 }
 
@@ -115,15 +117,15 @@ private fun IdleRemote(viewModel: TheaterViewModel, okLit: Boolean, power: @Comp
 @Composable
 private fun KeyBlock(key: RemoteKey, modifier: Modifier) = Block(key.label, key.icon, modifier, onClick = key.press)
 
-/** Turns the screen on while it is off, and off while it is [on]. */
+/** Turns the screen on while it is off, and off while it is [on]. Holding it turns off everything in the room. */
 @Composable
-internal fun PowerBlock(on: Boolean, turnOn: () -> Unit, turnOffs: TurnOffs, modifier: Modifier = Modifier) =
-    if (on) TurnOff(turnOffs, modifier) { open -> Block("Turn off", Icons.Power, Modifier, onHold = turnOffs.everything, onClick = open) }
+internal fun PowerBlock(on: Boolean, turnOn: () -> Unit, turnOff: () -> Unit, turnEverythingOff: () -> Unit, modifier: Modifier = Modifier) =
+    if (on) Block("Turn off", Icons.Power, modifier, onHold = turnEverythingOff, onClick = turnOff)
     else Block("Turn on", Icons.Power, modifier, lit = true, onClick = turnOn)
 
 @Composable
 private fun Block(label: String, icon: ImageVector, modifier: Modifier, lit: Boolean = false, onHold: (() -> Unit)? = null, onClick: () -> Unit) =
-    Pressable(onClick, modifier.fillMaxSize(), lit, RoundedCornerShape(28.dp), onHold = onHold, holdLabel = EVERYTHING_OFF) {
+    Pressable(onClick, modifier.fillMaxSize(), lit, RoundedCornerShape(28.dp), onHold = onHold, holdLabel = "Turn everything off") {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Glyph(icon, null, 28.dp)
             Text(

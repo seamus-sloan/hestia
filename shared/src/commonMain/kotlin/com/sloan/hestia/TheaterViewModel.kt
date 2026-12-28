@@ -143,7 +143,7 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
     }
 
     /** Turns the room's screen off and leaves its lights. */
-    fun turnScreenOff() = runTask("Turning the screen off") { services.stage.turnScreenOff() }
+    fun turnScreenOff() = runTask("Turning it off") { services.stage.turnScreenOff() }
 
     fun play(movie: Title) = start(movie.name) { services.stage.play(movie.id, movie.resumeAt) }
 
