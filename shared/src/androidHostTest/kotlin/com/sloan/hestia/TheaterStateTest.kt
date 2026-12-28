@@ -33,6 +33,18 @@ class TheaterStateTest : DescribeSpec({
         }
     }
 
+    describe("film") {
+        fun livingRoom(app: String) = TheaterState(
+            entities = mapOf(Env.LIVING_ROOM_TV to Entity("on", JsonObject(mapOf("app_name" to JsonPrimitive(app))))),
+            local = LocalState(player = Player("roku", NowPlaying("m1", "m1", "Gifted"))),
+            tv = Tv.LivingRoom,
+        )
+
+        it("is what Jellyfin plays in the living room") { livingRoom("Jellyfin").film?.title shouldBe "Gifted" }
+
+        it("is nothing once the living room's TV left Jellyfin") { livingRoom("YouTube").film shouldBe null }
+    }
+
     describe("youTube") {
         it("says nothing in the bedroom about the projector's video") {
             TheaterState(entities = youTube("Me at the zoo"), tv = Tv.Bedroom).playing shouldBe null

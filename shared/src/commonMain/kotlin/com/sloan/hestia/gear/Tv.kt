@@ -1,17 +1,19 @@
 package com.sloan.hestia.gear
 
 import com.sloan.hestia.Env
+import kotlin.math.abs
+import kotlin.time.Duration
 
-/** A key on a remote, by its name on Google TV and on a Samsung TV. */
-enum class Key(internal val google: String, internal val samsung: String) {
-    Up("DPAD_UP", "KEY_UP"),
-    Down("DPAD_DOWN", "KEY_DOWN"),
-    Left("DPAD_LEFT", "KEY_LEFT"),
-    Right("DPAD_RIGHT", "KEY_RIGHT"),
-    Ok("DPAD_CENTER", "KEY_ENTER"),
-    Back("BACK", "KEY_RETURN"),
-    Home("HOME", "KEY_HOME"),
-    PlayPause("MEDIA_PLAY_PAUSE", "KEY_PLAY_BACK"),
+/** A key on a remote, by its name on Google TV, on a Samsung TV and on a Roku. */
+enum class Key(internal val google: String, internal val samsung: String, internal val roku: String) {
+    Up("DPAD_UP", "KEY_UP", "up"),
+    Down("DPAD_DOWN", "KEY_DOWN", "down"),
+    Left("DPAD_LEFT", "KEY_LEFT", "left"),
+    Right("DPAD_RIGHT", "KEY_RIGHT", "right"),
+    Ok("DPAD_CENTER", "KEY_ENTER", "select"),
+    Back("BACK", "KEY_RETURN", "back"),
+    Home("HOME", "KEY_HOME", "home"),
+    PlayPause("MEDIA_PLAY_PAUSE", "KEY_PLAY_BACK", "play"),
 }
 
 /** An app that is worth a button on the remote. */
@@ -21,6 +23,9 @@ enum class App { Jellyfin, YouTube }
 enum class Tv(val jellyfinName: String, val remote: String, val speaker: String, val maxVolume: Int) {
     Theater(Env.JELLYFIN_PROJECTOR, GOOGLE_TV_REMOTE, RECEIVER, maxVolume = 75),
     Bedroom(Env.JELLYFIN_BEDROOM, Env.BEDROOM_TV_REMOTE, Env.BEDROOM_TV, maxVolume = 50),
+
+    /** A Roku TV, which tells neither its volume nor its picture mode. */
+    LivingRoom(Env.JELLYFIN_LIVING_ROOM, Env.LIVING_ROOM_TV_REMOTE, Env.LIVING_ROOM_TV, maxVolume = 100),
     ;
 
     fun setVolume(volume: Int) =
@@ -30,6 +35,16 @@ enum class Tv(val jellyfinName: String, val remote: String, val speaker: String,
 
     fun press(key: Key) = ServiceCall(
         "remote", "send_command", remote,
-        mapOf("command" to when (this) { Theater -> key.google; Bedroom -> key.samsung }),
+        mapOf("command" to when (this) { Theater -> key.google; Bedroom -> key.samsung; LivingRoom -> key.roku }),
     )
+}
+
+/** How far one press of an arrow moves a film on the Roku. */
+private const val ROKU_STEP_SECONDS = 10
+
+/** Skips [by] in the living room's film, back when it is negative. Play makes the Roku go where the arrows pointed. */
+fun skipOnRoku(by: Duration): ServiceCall {
+    val arrow = if (by.isNegative()) Key.Left else Key.Right
+    val presses = List(abs(by.inWholeSeconds.toInt()) / ROKU_STEP_SECONDS) { arrow } + Key.PlayPause
+    return ServiceCall("remote", "send_command", Env.LIVING_ROOM_TV_REMOTE, mapOf("command" to presses.map(Key::roku)))
 }

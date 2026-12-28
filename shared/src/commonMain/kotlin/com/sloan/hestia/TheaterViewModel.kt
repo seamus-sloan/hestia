@@ -22,6 +22,7 @@ import com.sloan.hestia.gear.toPicture
 import com.sloan.hestia.gear.toYouTube
 import com.sloan.hestia.library.Episode
 import com.sloan.hestia.library.Jumps
+import com.sloan.hestia.library.NowPlaying
 import com.sloan.hestia.library.Player
 import com.sloan.hestia.library.Shelf
 import com.sloan.hestia.library.Title
@@ -63,7 +64,11 @@ data class TheaterState(
 
 /** Returns the name of the film or video on screen, or null when there is none. */
 val TheaterState.playing: String?
-    get() = local.player?.nowPlaying?.title ?: (youTube as? YouTube.Video)?.title
+    get() = film?.title ?: (youTube as? YouTube.Video)?.title
+
+/** What Jellyfin is playing here. It goes on listing a film for minutes after the living room's TV has left it. */
+val TheaterState.film: NowPlaying?
+    get() = local.player?.nowPlaying?.takeIf { tv != Tv.LivingRoom || entities[tv.speaker]?.text("app_name") == App.Jellyfin.name }
 
 /** What YouTube is doing in the theater. Other screens don't tell. */
 val TheaterState.youTube: YouTube? get() = if (tv == Tv.Theater) entities[PROJECTOR_CAST]?.toYouTube() else null
@@ -73,6 +78,7 @@ val TheaterState.picture: Picture?
     get() = when (tv) {
         Tv.Theater -> entities[Env.PROJECTOR_PICTURE]?.toPicture()
         Tv.Bedroom -> local.picture?.let { mode -> Picture(mode.name, PictureMode.entries.map { it.name }) }
+        Tv.LivingRoom -> null
     }
 
 /** What a tap would replace what's playing with, if whoever tapped means it. */
@@ -220,7 +226,9 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
         if (!jumps.togglePause()) withPlayer { services.jellyfin.togglePause(it) }
     }
 
-    fun playNext(episode: Episode) = withPlayer { services.jellyfin.play(it, episode.id, episode.resumeAt) }
+    fun playNext(episode: Episode) =
+        if (services.tv == Tv.LivingRoom) runTask("Starting ${episode.label}") { services.stage.play(episode.id, episode.resumeAt) }
+        else withPlayer { services.jellyfin.play(it, episode.id, episode.resumeAt) }
 
     fun stop() = withPlayer { services.jellyfin.stop(it) }
 

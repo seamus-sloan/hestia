@@ -89,7 +89,7 @@ private fun actions(state: TheaterState, viewModel: TheaterViewModel, goTo: (Pag
             Action("Movie", Icons.Clap, lit = state.mode == Mode.Movie) { viewModel.switchTo(Mode.Movie) },
             Action("PlayStation", Icons.Gamepad, lit = state.mode == Mode.PlayStation) { viewModel.switchTo(Mode.PlayStation) },
         )
-        Tv.Bedroom -> listOf(Action("Turn on", Icons.Tv, lit = state.mode == Mode.Movie) { viewModel.switchTo(Mode.Movie) })
+        Tv.Bedroom, Tv.LivingRoom -> listOf(Action("Turn on", Icons.Tv, lit = state.mode == Mode.Movie) { viewModel.switchTo(Mode.Movie) })
     }
     return modes + listOf(
         Action("Turn off", Icons.Power, turnsOff = true) { viewModel.switchTo(Mode.Off) },

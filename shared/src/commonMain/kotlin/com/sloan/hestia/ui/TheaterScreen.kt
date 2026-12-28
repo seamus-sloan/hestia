@@ -55,6 +55,9 @@ private val SLEEP_AFTER = 5.minutes
 /** How much darker the fire is while something plays, for a dark room. */
 private const val DIMMED_FOR_FILM = 0.5f
 
+/** How high the glow stands in a room that tells neither its volume nor its lights. */
+private const val STEADY_GLOW = 0.3f
+
 internal enum class Page { Home, Movies, Shows, Anime, YouTube, Seerr, Remote, Lights }
 
 /** What this room's dock holds: every page, or only the lights where there is nothing else. */
@@ -105,7 +108,7 @@ internal fun TheaterScreen(
     val onScreen = state.onScreen(viewModel).takeIf { room.tv != null }
     val showing = onScreen != null
     val volume = rememberDialState(state.volume, state.tv.maxVolume) { viewModel.turnDial(state.tv.setVolume(it)) }
-    val hasVolume = room.tv != null && state.entities[state.tv.speaker]?.state == "on"
+    val hasVolume = room.tv != null && room.tv != Tv.LivingRoom && state.entities[state.tv.speaker]?.state == "on"
 
     fun goTo(next: Page, title: String? = null) {
         page = next
@@ -143,7 +146,11 @@ internal fun TheaterScreen(
             val hidden = sleep.isIdle && sleep.currentState
             Box(Modifier.fillMaxSize().drawWithContent { if (!hidden) drawContent() }) {
                 Glow(
-                    loudness = if (room.tv != null) state.volume.coerceAtMost(state.tv.maxVolume) / state.tv.maxVolume.toFloat() else state.brightnessIn(room),
+                    loudness = when (room.tv) {
+                        null -> state.brightnessIn(room)
+                        Tv.LivingRoom -> STEADY_GLOW
+                        else -> state.volume.coerceAtMost(state.tv.maxVolume) / state.tv.maxVolume.toFloat()
+                    },
                     shade = if (onScreen?.paused == false) DIMMED_FOR_FILM else 0f,
                     hidden,
                 )

@@ -2,11 +2,15 @@ package com.sloan.hestia.ui
 
 import com.sloan.hestia.TheaterState
 import com.sloan.hestia.TheaterViewModel
+import com.sloan.hestia.film
 import com.sloan.hestia.gear.Key
+import com.sloan.hestia.gear.Tv
 import com.sloan.hestia.gear.YouTube
 import com.sloan.hestia.gear.controlProjectorApp
+import com.sloan.hestia.gear.skipOnRoku
 import com.sloan.hestia.library.NowPlaying
 import com.sloan.hestia.youTube
+import kotlin.time.Duration
 
 /** What the projector is showing, whichever app it comes from, and how to control it. */
 internal class OnScreen(
@@ -22,12 +26,27 @@ internal class OnScreen(
     val stop: () -> Unit,
     /** Plays the next episode, when there is one. */
     val playNext: (() -> Unit)? = null,
+    /** Skips ahead, or back when it is negative, on a screen that can't be sent to an exact place. */
+    val skip: ((Duration) -> Unit)? = null,
 )
 
 internal fun TheaterState.onScreen(viewModel: TheaterViewModel): OnScreen? {
-    val film = local.player?.nowPlaying
+    val film = film
+    val playNext = local.nextEpisode?.let { { viewModel.playNext(it) } }
     val video = youTube as? YouTube.Video
     return when {
+        film != null && tv == Tv.LivingRoom -> OnScreen(
+            title = film.title,
+            detail = film.detail,
+            artUrl = viewModel.backdropUrl(film.artId),
+            posterUrl = viewModel.posterUrl(film.artId),
+            paused = film.paused,
+            film = film.copy(captions = emptyList()),
+            togglePause = { viewModel.press(Key.PlayPause) },
+            stop = { viewModel.press(Key.Home) },
+            playNext = playNext,
+            skip = { viewModel.press(skipOnRoku(it)) },
+        )
         film != null -> OnScreen(
             title = film.title,
             detail = film.detail,
@@ -37,7 +56,7 @@ internal fun TheaterState.onScreen(viewModel: TheaterViewModel): OnScreen? {
             film = film,
             togglePause = viewModel::togglePause,
             stop = viewModel::stop,
-            playNext = local.nextEpisode?.let { { viewModel.playNext(it) } },
+            playNext = playNext,
         )
         video != null -> OnScreen(
             title = video.title,

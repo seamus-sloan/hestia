@@ -221,8 +221,10 @@ private fun JsonObject.toEntity() = Entity(
     changedAt = this["last_changed"]?.jsonPrimitive?.contentOrNull?.let(Instant::parseOrNull),
 )
 
-private fun Any.toJson(): JsonElement = when (this) {
+private fun Any?.toJson(): JsonElement = when (this) {
     is Number -> JsonPrimitive(this)
     is Boolean -> JsonPrimitive(this)
+    is List<*> -> JsonArray(map { it.toJson() })
+    is Map<*, *> -> JsonObject(entries.associate { (name, value) -> name.toString() to value.toJson() })
     else -> JsonPrimitive(toString())
 }

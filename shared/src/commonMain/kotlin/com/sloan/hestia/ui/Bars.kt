@@ -119,7 +119,7 @@ internal fun TopBar(
             }
             Box(Modifier.weight(1f)) { if (onScreen != null) PlayingPill(onScreen, openPlaying) }
             RoomMenu(room, goToRoom)
-            if (room.tv != null) {
+            if (room.tv != null && room.tv != Tv.LivingRoom) {
                 PictureMenu(state, viewModel::setPicture)
                 VolumePill(state, viewModel, volume)
             }
@@ -169,14 +169,14 @@ internal fun RoomMenu(current: Room, onSelect: (Room) -> Unit) = MenuButton(
         Pressable(open, Modifier.height(LocalSpace.current.bar), role = Role.DropdownList, label = "Change room") {
             Row(Modifier.padding(start = 16.dp, end = 14.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                 Glyph(Icons.Door, null, 22.dp)
-                Label(current.name)
+                Label(current.label)
                 Glyph(Icons.Down, null, 20.dp)
             }
         }
     },
 ) { close ->
     Room.entries.forEach { room ->
-        MenuChoice(room.name, selected = room == current) {
+        MenuChoice(room.label, selected = room == current) {
             close()
             onSelect(room)
         }

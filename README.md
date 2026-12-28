@@ -8,7 +8,7 @@ Runs a home theater from a tablet or phone: the projector, the receiver, the lig
 - **Seerr:** request what the library doesn't have yet.
 - **Remote:** the projector's remote. When something starts it opens by itself, with the film and its controls beside the pad.
 - **Lights:** their brightness and scenes.
-- **Other rooms:** pick the room at the top, and the app shows what that room has. The bedroom has a Samsung TV that plays the library and YouTube. So far the gaming area and the office have only lights.
+- **Other rooms:** pick the room at the top, and the app shows what that room has. The bedroom has a Samsung TV that plays the library and YouTube, and the living room has a Roku TV that does too. So far the gaming area and the office have only lights.
 
 ## What it needs
 

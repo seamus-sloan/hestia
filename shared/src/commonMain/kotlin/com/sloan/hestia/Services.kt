@@ -48,12 +48,13 @@ class CredentialStore(private val read: () -> String?, private val write: (Strin
 /** The clients behind a room's screen, which plays on [tv]. */
 class Services(http: HttpClient, homeAssistantToken: String, jellyfinToken: String, val tv: Tv = Tv.Theater) {
     val home = HomeAssistantClient(http, HOME_ASSISTANT, homeAssistantToken)
-    val jellyfin = JellyfinClient(http, JELLYFIN, jellyfinToken, tv.jellyfinName)
+    val jellyfin = JellyfinClient(http, JELLYFIN, jellyfinToken, tv.jellyfinName, controllable = tv != Tv.LivingRoom)
     val picture = if (tv == Tv.Bedroom && Env.BEDROOM_TV_TOKEN.isNotEmpty()) {
         TvPicture(uncheckedHttp(), "${Env.BEDROOM_TV_URL.replaceFirst("http:", "https:")}:1516", Env.BEDROOM_TV_TOKEN)
     } else null
     val stage: Stage = when (tv) {
         Tv.Theater -> Theater(home, jellyfin)
         Tv.Bedroom -> Bedroom(home, SamsungTv(http, apps = "${Env.BEDROOM_TV_URL}:8001", casting = "${Env.BEDROOM_TV_URL}:8080"), jellyfin)
+        Tv.LivingRoom -> LivingRoom(home, jellyfin)
     }
 }

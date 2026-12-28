@@ -76,6 +76,16 @@ class HomeAssistantClientTest : DescribeSpec({
             sent["service_data"] shouldBe Json.parseToJsonElement("""{"source":"PlayStation 5"}""")
         }
 
+        it("sends lists and nested values as they are") {
+            val home = FakeHomeAssistant("on").also(::serve)
+            val client = client()
+            client.awaitReceiver("on")
+
+            client.call(ServiceCall("remote", "send_command", PROJECTOR, mapOf("command" to listOf("left", "play"), "extra" to mapOf("id" to 7))))
+
+            home.calls.single()["service_data"] shouldBe Json.parseToJsonElement("""{"command":["left","play"],"extra":{"id":7}}""")
+        }
+
         listOf(
             "the receiver is already on" to ServiceCall("media_player", "turn_on", RECEIVER),
             "the receiver is already on that input" to

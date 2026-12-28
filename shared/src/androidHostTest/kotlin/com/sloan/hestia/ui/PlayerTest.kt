@@ -9,8 +9,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import com.sloan.hestia.library.NowPlaying
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.comparables.shouldBeGreaterThan
 import kotlin.time.Duration
@@ -28,9 +30,18 @@ class PlayheadTest {
     private val seeks = mutableListOf<Duration>()
     private lateinit var playhead: Playhead
 
-    private fun show() = compose.setContent {
+    private fun show(movable: Boolean = true) = compose.setContent {
         playhead = rememberPlayhead(film) { seeks += it }
-        SeekBar(film, playhead, Modifier.width(300.dp))
+        SeekBar(film, playhead, Modifier.width(300.dp), movable)
+    }
+
+    @Test
+    fun `stays put under a finger when it only shows the place`() {
+        show(movable = false)
+
+        compose.onNodeWithContentDescription("Place in the film").performTouchInput { swipeRight() }
+
+        compose.runOnIdle { seeks.shouldBeEmpty() }
     }
 
     @Test

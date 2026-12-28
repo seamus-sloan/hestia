@@ -9,6 +9,7 @@ class RoomPagesTest : DescribeSpec({
         listOf(
             Room.Theater to Page.entries,
             Room.Bedroom to Page.entries - Page.Lights,
+            Room.LivingRoom to Page.entries - Page.Lights,
             Room.Office to listOf(Page.Lights),
         ).forEach { (room, pages) ->
             it("are $pages in the $room") { room.pages shouldBe pages }

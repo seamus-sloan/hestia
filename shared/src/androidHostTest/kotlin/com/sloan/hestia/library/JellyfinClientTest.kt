@@ -215,6 +215,12 @@ class JellyfinClientTest : DescribeSpec({
             answer("[${session(Env.JELLYFIN_PROJECTOR, false)}]")
             jellyfin.projector() shouldBe null
         }
+
+        it("finds a screen that is known not to be controllable") {
+            answer("[${session("Roku", false)}]")
+            JellyfinClient(theaterHttp(), server.url("/").toString(), "secret", "Roku", controllable = false).projector() shouldBe
+                Player("session-Roku", nowPlaying = null)
+        }
     }
 
     describe("showCaptions") {

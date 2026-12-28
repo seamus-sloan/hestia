@@ -73,7 +73,7 @@ internal fun Player(onScreen: OnScreen, viewModel: TheaterViewModel, modifier: M
                     Names(onScreen, playhead, 24f)
                 }
             }
-            if (film != null && film.length.isPositive()) SeekBar(film, playhead)
+            if (film != null && film.length.isPositive()) SeekBar(film, playhead, movable = onScreen.skip == null)
             Transport(onScreen, playhead, viewModel)
         }
     }
@@ -94,11 +94,12 @@ private fun Transport(onScreen: OnScreen, playhead: Playhead, viewModel: Theater
     val gap = if (roomy) 14.dp else 8.dp
     val small = min(if (roomy) 72.dp else 52.dp, (maxWidth - gap * 5) / WIDEST_TRANSPORT)
     val film = onScreen.film
+    val skip = onScreen.skip ?: playhead::skip
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(gap, Alignment.CenterHorizontally), Alignment.CenterVertically) {
         if (film != null && film.captions.isNotEmpty()) CaptionsButton(film, small, viewModel::showCaptions)
-        if (film != null) RoundButton(Icons.Rewind, "Back 10 seconds", small) { playhead.skip(BACK) }
+        if (film != null) RoundButton(Icons.Rewind, "Back 10 seconds", small) { skip(BACK) }
         RoundButton(if (onScreen.paused) Icons.Play else Icons.Pause, if (onScreen.paused) "Resume" else "Pause", small * 1.3f, lit = true, onScreen.togglePause)
-        if (film != null) RoundButton(Icons.Forward, "Skip 30 seconds", small) { playhead.skip(AHEAD) }
+        if (film != null) RoundButton(Icons.Forward, "Skip 30 seconds", small) { skip(AHEAD) }
         onScreen.playNext?.let { RoundButton(Icons.Next, "Next episode", small, onClick = it) }
         RoundButton(Icons.Stop, "Stop", small, onClick = onScreen.stop)
     }
@@ -162,9 +163,12 @@ internal fun rememberPlayhead(film: NowPlaying?, seek: (Duration) -> Unit): Play
     return playhead
 }
 
-/** How far in the film is. It moves from where it is, so a stray tap never jumps, and the projector follows once the finger lets go. */
+/**
+ * How far in the film is. It moves from where it is, so a stray tap never jumps, and the projector follows once the finger lets go.
+ * One that isn't [movable] only shows it.
+ */
 @Composable
-internal fun SeekBar(film: NowPlaying, playhead: Playhead, modifier: Modifier = Modifier) = BoxWithConstraints(modifier.fillMaxWidth().height(48.dp)) {
+internal fun SeekBar(film: NowPlaying, playhead: Playhead, modifier: Modifier = Modifier, movable: Boolean = true) = BoxWithConstraints(modifier.fillMaxWidth().height(48.dp)) {
     val width = constraints.maxWidth
     val part = (playhead.position / film.length).toFloat()
     val drag = rememberDraggableState { playhead.moveTo(playhead.position + film.length * (it / width).toDouble()) }
@@ -175,7 +179,7 @@ internal fun SeekBar(film: NowPlaying, playhead: Playhead, modifier: Modifier = 
                 contentDescription = "Place in the film"
                 stateDescription = "${runtime(playhead.position)} in"
                 progressBarRangeInfo = ProgressBarRangeInfo(part, 0f..1f)
-                setProgress { target ->
+                if (movable) setProgress { target ->
                     playhead.jumpTo(film.length * target.toDouble())
                     true
                 }
@@ -183,6 +187,7 @@ internal fun SeekBar(film: NowPlaying, playhead: Playhead, modifier: Modifier = 
             .draggable(
                 state = drag,
                 orientation = Orientation.Horizontal,
+                enabled = movable,
                 onDragStarted = { playhead.dragging = true },
                 onDragStopped = {
                     playhead.dragging = false

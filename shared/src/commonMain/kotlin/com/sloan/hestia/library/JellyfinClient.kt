@@ -43,12 +43,16 @@ private fun ticks(count: Long?) = ((count ?: 0) / TICKS_PER_MICROSECOND).microse
 
 private val Duration.ticks get() = inWholeMicroseconds * TICKS_PER_MICROSECOND
 
-/** Talks to a Jellyfin 12 server as the user who owns [token], and plays on the device called [screen]. */
+/**
+ * Talks to a Jellyfin 12 server as the user who owns [token], and plays on the device called [screen].
+ * A screen that isn't [controllable] only tells what it plays.
+ */
 class JellyfinClient(
     private val http: HttpClient,
     private val server: String,
     private val token: String,
     private val screen: String = Env.JELLYFIN_PROJECTOR,
+    private val controllable: Boolean = true,
 ) : ProjectorPlayer {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -134,7 +138,7 @@ class JellyfinClient(
 
     override suspend fun projector(): Player? =
         json.decodeFromString<List<SessionDto>>(get { appendPathSegments("Sessions") })
-            .firstOrNull { it.deviceName == screen && it.supportsRemoteControl }
+            .firstOrNull { it.deviceName == screen && (it.supportsRemoteControl || !controllable) }
             ?.toPlayer()
 
     override suspend fun play(player: Player, itemId: String, from: Duration) = post {

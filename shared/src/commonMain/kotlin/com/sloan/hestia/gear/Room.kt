@@ -44,6 +44,10 @@ enum class Lights(val id: String, private val homeAssistantPrefix: String, priva
 enum class Room(val lights: List<Lights>, val tv: Tv? = null) {
     Theater(listOf(Lights.Theater, Lights.Bar), Tv.Theater),
     Gaming(listOf(Lights.Gaming)),
+    LivingRoom(emptyList(), Tv.LivingRoom),
     Bedroom(emptyList(), Tv.Bedroom),
     Office(listOf(Lights.Office)),
+    ;
+
+    val label get() = if (this == LivingRoom) "Living room" else name
 }
