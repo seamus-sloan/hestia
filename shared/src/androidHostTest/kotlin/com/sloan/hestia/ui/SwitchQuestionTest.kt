@@ -18,12 +18,19 @@ class SwitchQuestionTest {
     @get:Rule val compose = createComposeRule()
     private val answers = mutableListOf<Boolean>()
 
-    private fun ask() = compose.setContent { SwitchQuestion("Gifted", "Bleach") { answers += it } }
+    private fun ask(to: String? = "Bleach") = compose.setContent { SwitchQuestion("Gifted", to) { answers += it } }
 
     @Test
     fun `switches when told to`() {
         ask()
         compose.onNodeWithText("Switch").performClick()
+        compose.runOnIdle { answers shouldBe listOf(true) }
+    }
+
+    @Test
+    fun `turns off when told to`() {
+        ask(to = null)
+        compose.onNodeWithText("Turn off").performClick()
         compose.runOnIdle { answers shouldBe listOf(true) }
     }
 

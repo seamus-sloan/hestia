@@ -328,9 +328,9 @@ internal fun Status(state: TheaterState, onDismiss: () -> Unit, signIn: SignInAg
     )
 }
 
-/** Asks whether to end what's [playing] for something else, so a stray tap can't. Tapping anywhere else keeps it. */
+/** Asks whether to end what's [playing] for something else, or to turn off when [to] is null, so a stray tap can't. Tapping anywhere else keeps it. */
 @Composable
-internal fun SwitchQuestion(playing: String, to: String, answer: (Boolean) -> Unit) = Box(
+internal fun SwitchQuestion(playing: String, to: String?, answer: (Boolean) -> Unit) = Box(
     Modifier.fillMaxSize().background(Hearth.SolidWell.copy(alpha = 0.7f)).clickable(null, null, onClickLabel = "Keep watching") { answer(false) },
     Alignment.Center,
 ) {
@@ -339,10 +339,10 @@ internal fun SwitchQuestion(playing: String, to: String, answer: (Boolean) -> Un
             .pointerInput(Unit) { detectTapGestures {} }.padding(24.dp),
         Arrangement.spacedBy(8.dp),
     ) {
-        Heading("Switch to $to?", 26.sp, maxLines = 3)
+        Heading(if (to == null) "Turn it off?" else "Switch to $to?", 26.sp, maxLines = 3)
         Detail("$playing will stop", maxLines = 2)
         FlowRow(Modifier.padding(top = 12.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp)) {
-            PillButton("Switch", { answer(true) })
+            PillButton(if (to == null) "Turn off" else "Switch", { answer(true) })
             PillButton("Keep watching", { answer(false) }, lit = false)
         }
     }

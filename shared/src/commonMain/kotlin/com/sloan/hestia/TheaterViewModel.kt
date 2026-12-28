@@ -81,8 +81,8 @@ val TheaterState.picture: Picture?
         Tv.LivingRoom -> null
     }
 
-/** What a tap would replace what's playing with, if whoever tapped means it. */
-class Switch(val to: String, val start: () -> Unit)
+/** What a tap would replace what's playing with, if whoever tapped means it. [to] is null when it would turn off. */
+class Switch(val to: String?, val start: () -> Unit)
 
 /** What this device knows that Home Assistant doesn't. */
 data class LocalState(
@@ -142,8 +142,8 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
         Mode.Off -> runTask("Turning everything off") { services.stage.switchTo(mode) }
     }
 
-    /** Turns the room's screen off and leaves its lights. */
-    fun turnScreenOff() = runTask("Turning it off") { services.stage.turnScreenOff() }
+    /** Turns the room's screen off and leaves its lights. Asks first when that would end what's playing. */
+    fun turnScreenOff() = askFirst(to = null) { runTask("Turning it off") { services.stage.turnScreenOff() } }
 
     fun play(movie: Title) = start(movie.name) { services.stage.play(movie.id, movie.resumeAt) }
 
@@ -162,7 +162,7 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
     private fun start(name: String, block: suspend () -> Unit) = askFirst(name) { runTask("Starting $name", block) }
 
     /** Runs [start] at once, or asks first when it would end what's playing. */
-    private fun askFirst(to: String, start: () -> Unit) =
+    private fun askFirst(to: String?, start: () -> Unit) =
         if (state.value.playing == null) start() else local.update { it.copy(switch = Switch(to, start)) }
 
     /** Answers the question a tap raised while something was playing. */
