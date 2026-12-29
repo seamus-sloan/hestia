@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalLayoutApi::class)
 
 package com.sloan.hestia.ui
 
@@ -15,32 +15,36 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sloan.hestia.AboutState
-import com.sloan.hestia.AboutViewModel
+import com.sloan.hestia.Stop
+import com.sloan.hestia.library.About
 import com.sloan.hestia.library.Actor
-import com.sloan.hestia.library.CastMember
 import com.sloan.hestia.library.Title
 import com.sloan.hestia.library.ageOn
+import com.sloan.hestia.library.ages
 import com.sloan.hestia.requests.Ratings
+import com.sloan.hestia.requests.Wanted
 import com.sloan.hestia.requests.around
+import com.sloan.hestia.requests.moviesToGet
+import com.sloan.hestia.requests.stop
+import kotlin.time.Clock
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.format
 import kotlinx.datetime.format.MonthNames
 import kotlinx.datetime.format.Padding
 import kotlinx.datetime.format.char
+import kotlinx.datetime.todayIn
 
 private const val IMDB = "https://www.imdb.com"
 private const val SHORT_STORY = 5
@@ -52,9 +56,6 @@ private val Day = LocalDate.Format {
     chars(", ")
     year()
 }
-
-/** A place in the library: a title, or an actor in it. */
-internal data class Stop(val id: String, val isActor: Boolean = false)
 
 /** What the critics and the audience thought. Each score opens the page it comes from. */
 @Composable
@@ -77,30 +78,34 @@ internal fun Scores(ratings: Ratings, imdbId: String?, rest: Color = Hearth.Well
 
 /** Who directed the movie or created the show, where anyone is named. */
 @Composable
-internal fun Makers(title: Title, about: AboutState) {
-    val names = about.makers[title.id].orEmpty()
-    if (names.isNotEmpty()) Detail("${if (title.isSeries) "Created" else "Directed"} by ${names.joinToString(", ")}", size = 17.sp, maxLines = 2)
+internal fun Makers(stop: Stop, about: AboutState) {
+    val details = about.details[stop] ?: return
+    if (details.makers.isEmpty()) return
+    Detail("${if (details.wanted.isSeries) "Created" else "Directed"} by ${details.makers.joinToString(", ")}", size = 17.sp, maxLines = 2)
 }
 
-/** The people in [title], more like it, and how it was made. Leaves out whatever isn't known. */
+/** Who is in a title, what is [similar], and how it was made. Leaves out whatever isn't known. */
 @Composable
-internal fun AboutTitle(title: Title, about: AboutState, episodeCast: List<CastMember>, library: List<Title>, posterUrl: (String) -> String, onOpen: (Stop) -> Unit) {
-    val known = about.titles[title.id] ?: return
-    val similar = known.similar.mapNotNull { id -> library.find { it.id == id } }
+internal fun AboutTitle(stop: Stop, about: AboutState, onOpen: (Stop) -> Unit, episode: Stop? = null, similar: @Composable () -> Unit) {
+    val known = about.titles[stop] ?: return
     Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
-        if (title.isSeries) Makers(title, about)
-        Cast("In this episode", episodeCast, posterUrl, onOpen)
-        Cast("Cast", known.cast, posterUrl, onOpen)
-        Strip("More like this", similar) { Tile(it.name, posterUrl(it.id), listOfNotNull(it.year?.toString())) { onOpen(Stop(it.id)) } }
-        MakingOf(about.places[title.id].orEmpty(), known.imdbId)
+        if (about.details[stop]?.wanted?.isSeries == true && stop is Stop.Title) Makers(stop, about)
+        about.titles[episode]?.let { Cast("In this episode", it, about, onOpen) }
+        Cast("Cast", known, about, onOpen)
+        similar()
+        MakingOf(about.places[stop].orEmpty(), known.imdbId)
     }
 }
 
+/** Titles from the [library] like the one at [stop]. */
 @Composable
-private fun Cast(name: String, cast: List<CastMember>, posterUrl: (String) -> String, onOpen: (Stop) -> Unit) = Strip(name, cast) { member ->
-    Tile(member.name, posterUrl(member.id), listOfNotNull(member.role.ifEmpty { null }, member.age?.let { "$it at release" })) {
-        onOpen(Stop(member.id, isActor = true))
-    }
+internal fun Similar(stop: Stop, about: AboutState, library: List<Title>, posterUrl: (String) -> String, onOpen: (Stop) -> Unit) =
+    Strip("More like this", about.titles[stop]?.similar.orEmpty().mapNotNull { id -> library.find { it.id == id } }) { TitleTile(it, posterUrl, onOpen) }
+
+@Composable
+private fun Cast(name: String, title: About, about: AboutState, onOpen: (Stop) -> Unit) = Strip(name, title.cast) { member ->
+    val age = member.age ?: title.released?.let { about.actors[member.stop]?.born?.ageOn(it) }
+    Tile(member.name, member.photoUrl, listOfNotNull(member.role.ifEmpty { null }, age?.let { "$it at release" })) { onOpen(member.stop) }
 }
 
 @Composable
@@ -122,7 +127,7 @@ private fun MakingOf(places: List<String>, imdbId: String?) {
 
 /** A named row of things, or nothing when there are none. */
 @Composable
-private fun <T> Strip(name: String, things: List<T>, tile: @Composable (T) -> Unit) {
+internal fun <T> Strip(name: String, things: List<T>, tile: @Composable (T) -> Unit) {
     if (things.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Heading(name, 20.sp)
@@ -138,30 +143,44 @@ private fun Tile(name: String, url: String?, details: List<String>, badge: Strin
         details.forEach { Detail(it, size = 14.sp, maxLines = 2) }
     }
 
-/** One person: who they are, what else the library has them in, and what they were doing around the time of [from]. */
 @Composable
-internal fun ActorPage(id: String, from: Title?, library: List<Title>, viewModel: AboutViewModel, about: AboutState, posterUrl: (String) -> String, onOpen: (Stop) -> Unit, onBack: () -> Unit) {
-    LaunchedEffect(id) { viewModel.loadActor(id) }
-    var openId by rememberSaveable { mutableStateOf<Int?>(null) }
+private fun TitleTile(title: Title, posterUrl: (String) -> String, onOpen: (Stop) -> Unit) =
+    Tile(title.name, posterUrl(title.id), listOfNotNull(title.year?.toString())) { onOpen(Stop.Title(title.id)) }
+
+/** A title that the library may not have, and the [role] someone has in it. */
+@Composable
+internal fun WantedTile(wanted: Wanted, role: String = "", onWanted: (Wanted) -> Unit) =
+    Tile(wanted.name, wanted.posterUrl, listOfNotNull(wanted.year?.toString(), role.ifEmpty { null }), wanted.availability.label) { onWanted(wanted) }
+
+/**
+ * One person: who they are, what else the library has them in, what they were doing around the time of the title at
+ * [from], and the movies that [onWanted] can request.
+ */
+@Composable
+internal fun ActorPage(
+    stop: Stop,
+    from: Stop?,
+    library: List<Title>,
+    about: AboutState,
+    posterUrl: (String) -> String,
+    onOpen: (Stop) -> Unit,
+    onWanted: (Wanted) -> Unit,
+    onBack: () -> Unit,
+) {
     var wholeStory by rememberSaveable { mutableStateOf(false) }
-    val actor = about.actors[id]
-    val credits = about.credits[id].orEmpty()
-    credits.find { it.wanted.tmdbId == openId }?.takeIf { actor != null }?.let { credit ->
-        BackHandler { openId = null }
-        val problem = "Seerr turned down ${credit.wanted.name}".takeIf { about.turnedDown }
-        return WantedDetail(credit.wanted, problem, { viewModel.request(credit.wanted, actor!!) }) { openId = null }
-    }
+    val actor = about.actors[stop]
+    val credits = about.credits[stop].orEmpty()
     LongPage(onBack) {
         if (actor == null) return@LongPage Message("Loading")
-        val known = from?.let { about.titles[it.id] }
+        val known = about.titles[from]
         val released = known?.released
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-            Art(posterUrl(id), Modifier.width(if (LocalSpace.current == Space.Roomy) 220.dp else 150.dp).aspectRatio(2f / 3f), label = actor.name)
+            Art(actor.photoUrl, Modifier.width(if (LocalSpace.current == Space.Roomy) 220.dp else 150.dp).aspectRatio(2f / 3f), label = actor.name)
             Column(Modifier.weight(1f), Arrangement.spacedBy(10.dp)) {
                 Heading(actor.name, if (LocalSpace.current == Space.Roomy) 42.sp else 30.sp)
                 actor.life?.let { Detail(it, size = 17.sp, maxLines = 2) }
-                val age = released?.let { actor.born?.ageOn(it) }
-                if (age != null) Label("$age when ${from.name} came out", size = 19.sp, maxLines = 2)
+                val today = Clock.System.todayIn(TimeZoneContext.System.currentTimeZone())
+                actor.ages(today, released)?.let { Label(it, size = 19.sp) }
                 if (actor.story.isNotEmpty()) StoryText(
                     actor.story,
                     Modifier.clickable(onClickLabel = if (wholeStory) "Show less" else "Show more") { wholeStory = !wholeStory },
@@ -173,18 +192,13 @@ internal fun ActorPage(id: String, from: Title?, library: List<Title>, viewModel
                 }
             }
         }
-        Strip("Also in your library", (actor.titles - from?.id).mapNotNull { owned -> library.find { it.id == owned } }) {
-            Tile(it.name, posterUrl(it.id), listOfNotNull(it.year?.toString())) { onOpen(Stop(it.id)) }
+        val owned = (actor.titles + credits.mapNotNull { it.wanted.libraryId }).distinct().filter { Stop.Title(it) != from }
+        Strip("Also in your library", owned.mapNotNull { id -> library.find { it.id == id } }) { TitleTile(it, posterUrl, onOpen) }
+        val name = (from as? Stop.Title)?.let { stop -> library.find { it.id == stop.id }?.name } ?: about.wanted[from]?.name
+        if (released != null && name != null) Strip("Within a year of $name", credits.around(released, except = known.tmdbId)) {
+            WantedTile(it.wanted, it.role, onWanted)
         }
-        if (released != null) Strip("Within a year of ${from.name}", credits.around(released, except = known.tmdbId)) { credit ->
-            val owned = library.find { it.id == credit.wanted.libraryId }
-            Tile(
-                credit.wanted.name,
-                credit.wanted.posterUrl,
-                listOfNotNull(credit.wanted.year?.toString(), credit.role.ifEmpty { null }),
-                credit.wanted.availability.label,
-            ) { if (owned != null) onOpen(Stop(owned.id)) else openId = credit.wanted.tmdbId }
-        }
+        Strip("Movies you don't have", credits.moviesToGet().filter { it.wanted.stop != from }) { WantedTile(it.wanted, it.role, onWanted) }
     }
 }
 

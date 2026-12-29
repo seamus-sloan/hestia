@@ -1,6 +1,7 @@
 package com.sloan.hestia.library
 
 import com.sloan.hestia.Env
+import com.sloan.hestia.Stop
 import com.sloan.hestia.buildUrl
 import com.sloan.hestia.json
 import com.sloan.hestia.send
@@ -103,7 +104,7 @@ class JellyfinClient(
             released = released,
             imdbId = item.providerIds["Imdb"],
             tmdbId = item.providerIds["Tmdb"]?.toIntOrNull(),
-            cast = cast.map { CastMember(it.id, it.name, it.role.orEmpty(), age = released?.let { day -> birthdays[it.id]?.ageOn(day) }) },
+            cast = cast.map { CastMember(Stop.Actor(it.id), it.name, it.role.orEmpty(), posterUrl(it.id), age = released?.let { day -> birthdays[it.id]?.ageOn(day) }) },
             similar = similar.map(ItemDto::id),
         )
     }
@@ -120,8 +121,8 @@ class JellyfinClient(
             parameters.append("sortOrder", "Descending")
         }
         return Actor(
-            id = id,
             name = item.name,
+            photoUrl = posterUrl(id),
             born = date(item.premiere),
             died = date(item.end),
             birthplace = item.locations.firstOrNull(),

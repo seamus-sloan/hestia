@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,10 +33,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sloan.hestia.AboutState
+import com.sloan.hestia.Stop
 import com.sloan.hestia.TheaterViewModel
 import com.sloan.hestia.library.Episode
 import com.sloan.hestia.library.Title
 import com.sloan.hestia.library.next
+import com.sloan.hestia.requests.Wanted
 import kotlin.time.Duration
 
 /** One movie: its picture, its story, who is in it, and more like it from the [library]. */
@@ -47,22 +50,58 @@ internal fun MoviePage(
     about: AboutState,
     onOpen: (Stop) -> Unit,
     onBack: () -> Unit,
-) = DetailPage(
-    name = movie.name,
-    facts = movie.facts(about),
-    overview = movie.overview,
-    artUrl = viewModel.backdropUrl(movie.id),
-    onBack = onBack,
-    actions = {
-        PillButton(if (movie.resumeAt.isPositive()) "Resume" else "Play", { viewModel.play(movie) }, Icons.Play)
-        movie.trailer?.let { PillButton("Trailer", { viewModel.playTrailer(movie.name, it) }, lit = false) }
-    },
-    praise = {
-        Makers(movie, about)
-        about.ratings[movie.id]?.let { Scores(it, about.titles[movie.id]?.imdbId) }
-        about.titles[movie.id]?.tagline?.let { Label(it, maxLines = 2) }
-    },
-) { AboutTitle(movie, about, emptyList(), library, viewModel::posterUrl, onOpen) }
+) {
+    val stop = Stop.Title(movie.id)
+    DetailPage(
+        name = movie.name,
+        facts = movie.facts(about),
+        overview = movie.overview,
+        artUrl = viewModel.backdropUrl(movie.id),
+        onBack = onBack,
+        actions = {
+            PillButton(if (movie.resumeAt.isPositive()) "Resume" else "Play", { viewModel.play(movie) }, Icons.Play)
+            movie.trailer?.let { PillButton("Trailer", { viewModel.playTrailer(movie.name, it) }, lit = false) }
+        },
+        praise = { Praise(stop, about) },
+    ) { AboutTitle(stop, about, onOpen) { Similar(stop, about, library, viewModel::posterUrl, onOpen) } }
+}
+
+/** One title from outside the library, which can be requested, and what is known about it. */
+@Composable
+internal fun RequestPage(
+    stop: Stop.Request,
+    viewModel: TheaterViewModel,
+    about: AboutState,
+    onRequest: (Wanted) -> Unit,
+    onOpen: (Stop) -> Unit,
+    onWanted: (Wanted) -> Unit,
+    onBack: () -> Unit,
+) {
+    val wanted = about.wanted[stop] ?: return LongPage(onBack) { Message("Loading") }
+    val details = about.details[stop]
+    DetailPage(
+        name = wanted.name,
+        facts = facts(wanted.year, about.titles[stop]?.certificate, details?.length ?: Duration.ZERO, details?.genres.orEmpty()),
+        overview = wanted.overview,
+        artUrl = wanted.backdropUrl ?: wanted.posterUrl,
+        onBack = onBack,
+        actions = {
+            val label = if (about.turnedDown) "Seerr turned down ${wanted.name}" else wanted.availability.label
+            if (label != null) Label(label, Modifier.align(Alignment.CenterVertically), size = 19.sp, maxLines = 2)
+            else PillButton(if (wanted.isSeries) "Request every season" else "Request", { onRequest(wanted) }, Icons.Plus)
+            details?.trailer?.let { PillButton("Trailer", { viewModel.playTrailer(wanted.name, it) }, lit = false) }
+        },
+        praise = { Praise(stop, about) },
+    ) { AboutTitle(stop, about, onOpen) { Strip("More like this", about.alike[stop].orEmpty()) { WantedTile(it, onWanted = onWanted) } } }
+}
+
+/** Who made it, how it was received, and its tagline. */
+@Composable
+private fun Praise(stop: Stop, about: AboutState) {
+    Makers(stop, about)
+    about.ratings[stop]?.let { Scores(it, about.titles[stop]?.imdbId) }
+    about.titles[stop]?.tagline?.let { Label(it, maxLines = 2) }
+}
 
 /** One series, with its episodes or its cast beside it. [episodeId] is the episode of it that is playing. */
 @Composable
@@ -76,6 +115,7 @@ internal fun SeriesPage(
     onOpen: (Stop) -> Unit,
     onBack: () -> Unit,
 ) {
+    val stop = Stop.Title(series.id)
     LaunchedEffect(series.id) { viewModel.loadEpisodes(series) }
     val next = episodes?.next()
     var season by rememberSaveable(series.id, next?.season) { mutableStateOf(next?.season) }
@@ -93,7 +133,7 @@ internal fun SeriesPage(
                 Arrangement.spacedBy(8.dp),
             ) {
                 Words(series.name, series.facts(about), series.overview, storyLines = if (roomy) 2 else 3, {
-                    about.ratings[series.id]?.let { Scores(it, about.titles[series.id]?.imdbId, rest = Hearth.Raised) }
+                    about.ratings[stop]?.let { Scores(it, about.titles[stop]?.imdbId, rest = Hearth.Raised) }
                 }) {
                     next?.let {
                         val verb = if (it.resumeAt.isPositive()) "Resume" else "Play"
@@ -110,7 +150,9 @@ internal fun SeriesPage(
                     showsAbout = false
                 }
             }
-            if (showsAbout) item { AboutTitle(series, about, about.titles[episodeId]?.cast.orEmpty(), library, viewModel::posterUrl, onOpen) }
+            if (showsAbout) item {
+                AboutTitle(stop, about, onOpen, episode = episodeId?.let { Stop.Title(it) }) { Similar(stop, about, library, viewModel::posterUrl, onOpen) }
+            }
             else if (episodes == null) item { Label("Loading episodes", Modifier.padding(16.dp)) }
             else {
                 items(episodes.filter { it.season == season }, key = Episode::id) { EpisodeRow(it) { viewModel.play(series, it) } }
@@ -134,7 +176,7 @@ internal fun DetailPage(
     overview: String,
     artUrl: String?,
     onBack: () -> Unit,
-    actions: @Composable () -> Unit,
+    actions: @Composable RowScope.() -> Unit,
     praise: @Composable () -> Unit = {},
     below: @Composable () -> Unit = {},
 ) = LongPage(onBack) {
@@ -149,7 +191,7 @@ internal fun DetailPage(
 }
 
 @Composable
-private fun Words(name: String, facts: String, overview: String, storyLines: Int, praise: @Composable () -> Unit, actions: @Composable () -> Unit) {
+private fun Words(name: String, facts: String, overview: String, storyLines: Int, praise: @Composable () -> Unit, actions: @Composable RowScope.() -> Unit) {
     val roomy = LocalSpace.current == Space.Roomy
     Heading(name, if (roomy) 42.sp else 30.sp)
     Detail(facts, size = 17.sp, maxLines = 2)
@@ -159,10 +201,18 @@ private fun Words(name: String, facts: String, overview: String, storyLines: Int
     if (!roomy) praise()
 }
 
-private fun Title.facts(about: AboutState) = listOfNotNull(
+private fun Title.facts(about: AboutState) = facts(
+    year,
+    about.titles[Stop.Title(id)]?.certificate,
+    if (isSeries) Duration.ZERO else length,
+    genres,
+    watched,
+)
+
+private fun facts(year: Int?, certificate: String?, length: Duration, genres: List<String>, watched: Boolean = false) = listOfNotNull(
     year?.toString(),
-    about.titles[id]?.certificate,
-    length.takeIf { it.isPositive() && !isSeries }?.let(::runtime),
+    certificate,
+    length.takeIf(Duration::isPositive)?.let(::runtime),
     genres.take(3).joinToString(", ").ifEmpty { null },
     "Watched".takeIf { watched },
 ).joinToString(", ")

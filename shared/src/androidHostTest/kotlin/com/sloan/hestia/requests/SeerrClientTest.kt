@@ -1,10 +1,15 @@
 package com.sloan.hestia.requests
 
 import com.sloan.hestia.StatusException
+import com.sloan.hestia.Stop
+import com.sloan.hestia.library.About
+import com.sloan.hestia.library.Actor
+import com.sloan.hestia.library.CastMember
 import com.sloan.hestia.theaterHttp
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
@@ -83,15 +88,64 @@ class SeerrClientTest : DescribeSpec({
         }
     }
 
-    describe("makers") {
-        it("returns who directed a movie") {
-            answer("""{"credits":{"crew":[{"name":"Cathy Konrad","job":"Producer"},{"name":"Wes Craven","job":"Director"}]}}""")
-            seerr.makers(4233, isSeries = false) shouldBe listOf("Wes Craven")
+    describe("details") {
+        it("returns a movie with its cast and director") {
+            answer(
+                """{"id":617,"title":"Wild Things","releaseDate":"1998-03-20","overview":"Schemes.","posterPath":"/w.jpg","backdropPath":null,
+                    "mediaInfo":null,"tagline":"Play with them.","runtime":108,"genres":[{"id":53,"name":"Thriller"}],"externalIds":{"imdbId":"tt0120890"},
+                    "relatedVideos":[{"type":"Teaser","url":"https://youtu.be/a"},{"type":"Trailer","url":"https://youtu.be/b"}],
+                    "releases":{"results":[{"iso_3166_1":"DE","release_dates":[{"certification":"16"}]},
+                        {"iso_3166_1":"US","release_dates":[{"certification":""},{"certification":"R"}]}]},
+                    "credits":{"cast":[{"id":4724,"name":"Kevin Bacon","character":"Ray Duquette","profilePath":"/k.jpg"}],
+                        "crew":[{"name":"Someone","job":"Producer"},{"name":"John McNaughton","job":"Director"}]}}""",
+            )
+
+            seerr.details(617, isSeries = false) shouldBe WantedDetails(
+                wanted = Wanted(617, false, "Wild Things", 1998, "Schemes.", "https://image.tmdb.org/t/p/w342/w.jpg", null, Availability.Missing),
+                about = About(
+                    tagline = "Play with them.",
+                    certificate = "R",
+                    released = LocalDate(1998, 3, 20),
+                    imdbId = "tt0120890",
+                    tmdbId = 617,
+                    cast = listOf(CastMember(Stop.Person(4724), "Kevin Bacon", "Ray Duquette", "https://image.tmdb.org/t/p/w342/k.jpg")),
+                ),
+                makers = listOf("John McNaughton"),
+                genres = listOf("Thriller"),
+                length = 108.minutes,
+                trailer = "https://youtu.be/b",
+            )
         }
 
-        it("returns who created a show") {
-            answer("""{"createdBy":[{"name":"Dan Erickson"}],"credits":{"crew":[{"name":"Someone","job":"Director"}]}}""")
-            seerr.makers(95396, isSeries = true) shouldBe listOf("Dan Erickson")
+        it("returns a show with who created it") {
+            answer(
+                """{"id":95396,"name":"Severance","firstAirDate":"","createdBy":[{"name":"Dan Erickson"}],"runtime":null,
+                    "contentRatings":{"results":[{"iso_3166_1":"US","rating":"TV-MA"}]},"credits":{"crew":[{"name":"Someone","job":"Director"}]}}""",
+            )
+
+            seerr.details(95396, isSeries = true) shouldBe WantedDetails(
+                wanted = Wanted(95396, true, "Severance", null, "", null, null, Availability.Missing),
+                about = About(certificate = "TV-MA", tmdbId = 95396),
+                makers = listOf("Dan Erickson"),
+            )
+        }
+    }
+
+    describe("actor") {
+        it("returns their life") {
+            answer(
+                """{"id":4724,"name":"Kevin Bacon","birthday":"1958-07-08","deathday":null,"placeOfBirth":"Philadelphia","biography":"An actor.",
+                    "profilePath":null,"imdbId":"nm0000102"}""",
+            )
+
+            seerr.actor(4724) shouldBe Actor(
+                name = "Kevin Bacon",
+                born = LocalDate(1958, 7, 8),
+                birthplace = "Philadelphia",
+                story = "An actor.",
+                imdbId = "nm0000102",
+                tmdbId = 4724,
+            )
         }
     }
 

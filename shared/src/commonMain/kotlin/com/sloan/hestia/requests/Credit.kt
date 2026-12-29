@@ -13,6 +13,11 @@ data class Ratings(val imdb: Double? = null, val critics: Int? = null, val audie
 /** An actor's part in something, whether or not the library has it. */
 data class Credit(val wanted: Wanted, val role: String, val released: LocalDate, val popularity: Double)
 
+/** Returns the movies among these that the library doesn't have, the best known first. */
+fun List<Credit>.moviesToGet(): List<Credit> = filter { !it.wanted.isSeries && it.wanted.availability != Availability.InLibrary }
+    .distinctBy { it.wanted.tmdbId }
+    .sortedByDescending(Credit::popularity)
+
 /** Returns the best known of these that came out within a year of [date], in order, without the movie [except] itself. */
 fun List<Credit>.around(date: LocalDate, except: Int?): List<Credit> {
     val year = date.minus(1, DateTimeUnit.YEAR)..date.plus(1, DateTimeUnit.YEAR)

@@ -23,8 +23,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -38,20 +39,26 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sloan.hestia.AboutViewModel
+import com.sloan.hestia.LocalState
+import com.sloan.hestia.Stop
 import com.sloan.hestia.TheaterState
 import com.sloan.hestia.TheaterViewModel
+import com.sloan.hestia.film
 import com.sloan.hestia.gear.Mode
 import com.sloan.hestia.gear.Room
 import com.sloan.hestia.gear.Tv
 import com.sloan.hestia.gear.YouTube
 import com.sloan.hestia.library.Shelf
-import com.sloan.hestia.film
 import com.sloan.hestia.playing
+import com.sloan.hestia.requests.RequestsViewModel
+import com.sloan.hestia.requests.Wanted
+import com.sloan.hestia.requests.stop
 import com.sloan.hestia.youTube
 import com.sloan.hestia.youtube.Video
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.Json
 
 private val SLEEP_AFTER = 5.minutes
 private val LEFT_ALONE_AFTER = 30.minutes
@@ -73,10 +80,21 @@ internal enum class Space(val margin: Dp, val gap: Dp, val bar: Dp) {
     Roomy(margin = 40.dp, gap = 16.dp, bar = 56.dp),
 }
 
-private val TrailSaver = listSaver<List<Stop>, String>(
-    save = { stops -> stops.flatMap { listOf(it.id, it.isActor.toString()) } },
-    restore = { saved -> saved.chunked(2) { (id, isActor) -> Stop(id, isActor.toBoolean()) } },
-)
+private val TrailSaver = Saver<List<Stop>, String>(save = { Json.encodeToString(it) }, restore = { Json.decodeFromString(it) })
+
+/** What fills the frame: a [page], or the end of a [trail] that started on one. */
+private data class Place(val page: Page?, val trail: List<Stop>)
+
+private fun LocalState.pageOf(titleId: String?) = shelves.entries.find { (_, titles) -> titles.any { it.id == titleId } }?.key?.page
+
+/** Returns the page a [trail] has led to: a title's shelf, or Seerr. A person stays on the page they were found on. */
+private fun LocalState.pageOf(trail: List<Stop>) = trail.asReversed().firstNotNullOfOrNull { stop ->
+    when (stop) {
+        is Stop.Title -> pageOf(stop.id)
+        is Stop.Request -> Page.Seerr
+        is Stop.Actor, is Stop.Person -> null
+    }
+}
 
 internal val LocalSpace = staticCompositionLocalOf { Space.Roomy }
 
@@ -96,7 +114,7 @@ internal val TheaterState.volume: Int get() = ((entities[tv.speaker]?.number("vo
 /** How bright the lights of [room] are, from 0 to 1. The fire follows it where there is no volume. */
 private fun TheaterState.brightnessIn(room: Room) = room.lights.map { entities[it.id].brightness() }.average().toFloat() / 100
 
-/** The whole of a [room] on one screen. [requests] fills the Seerr page, and [youTube] its own with what to do on play. */
+/** The whole of a [room] on one screen. [youTube] fills its page with what to do on play. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun TheaterScreen(
@@ -104,10 +122,10 @@ internal fun TheaterScreen(
     goToRoom: (Room) -> Unit,
     viewModel: TheaterViewModel,
     aboutViewModel: AboutViewModel,
+    requestsViewModel: RequestsViewModel,
     signIn: SignInAgain,
     volumeButtons: VolumeButtons,
     onLeftAlone: (Boolean) -> Unit,
-    requests: @Composable () -> Unit,
     youTube: @Composable (onPlay: (Video) -> Unit) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -116,14 +134,32 @@ internal fun TheaterScreen(
     var wasShowing by rememberSaveable(room) { mutableStateOf(false) }
     var touches by remember { mutableIntStateOf(0) }
     var asleep by remember { mutableStateOf(false) }
+    val places = rememberSaveableStateHolder()
     val onScreen = state.onScreen(viewModel).takeIf { room.tv != null }
     val showing = onScreen != null
     val volume = rememberDialState(state.volume, state.tv.maxVolume) { viewModel.turnDial(state.tv.setVolume(it)) }
     val hasVolume = room.tv != null && room.tv != Tv.LivingRoom && state.entities[state.tv.speaker]?.state == "on"
 
+    /** Moves on or back to the end of [next]. What is left behind opens afresh the next time. */
+    fun follow(next: List<Stop>) {
+        trail.indices.map { trail.take(it + 1) }.filter { it != next.take(it.size) }.forEach { places.removeState(Place(null, it).toString()) }
+        trail = next
+    }
+
     fun goTo(next: Page, title: String? = null) {
         page = next
-        trail = listOfNotNull(title?.let { Stop(it) })
+        follow(listOfNotNull(title?.let { Stop.Title(it) }))
+    }
+
+    /** Opens the page of [stop], once however fast it is tapped. */
+    fun open(stop: Stop) {
+        if (stop != trail.lastOrNull()) follow(trail + stop)
+    }
+
+    /** Opens [wanted] in the library when it is there, and on Seerr's page when it isn't. */
+    fun open(wanted: Wanted) {
+        aboutViewModel.remember(wanted)
+        open(if (state.local.pageOf(wanted.libraryId) == null) wanted.stop else Stop.Title(wanted.libraryId.orEmpty()))
     }
 
     DisposableEffect(hasVolume, volume) {
@@ -131,7 +167,7 @@ internal fun TheaterScreen(
         onDispose { volumeButtons.turn = null }
     }
     LaunchedEffect(room, showing) {
-        if (showing && !wasShowing) page = Page.Remote
+        if (showing && !wasShowing) goTo(Page.Remote)
         wasShowing = showing
     }
     LaunchedEffect(state.playing == null) {
@@ -166,22 +202,27 @@ internal fun TheaterScreen(
                     shade = if (onScreen?.paused == false) DIMMED_FOR_FILM else 0f,
                     hidden,
                 )
-                Frame(room, goToRoom, state, viewModel, volume, page, onScreen, ::goTo, signIn) {
-                    when (it) {
-                        Page.Home -> HomePage(state, viewModel, ::goTo)
-                        Page.Movies, Page.Shows, Page.Anime ->
-                            TitlesPage(Shelf.valueOf(it.name), state.local, trail, { stops -> trail = stops }, viewModel, aboutViewModel)
-                        Page.YouTube -> youTube { video ->
-                            viewModel.play(video)
-                            if (state.tv != Tv.Theater) goTo(Page.Remote)
+                val place = if (trail.isEmpty()) Place(page, trail) else Place(null, trail)
+                Frame(room, goToRoom, state, viewModel, volume, state.local.pageOf(trail) ?: page, place, onScreen, ::goTo, signIn) { shown ->
+                    places.SaveableStateProvider(shown.toString()) {
+                        when (shown.page) {
+                            null -> StopPage(shown.trail, state.local, viewModel, aboutViewModel, { open(it) }, { open(it) }) { follow(trail.dropLast(1)) }
+                            Page.Home -> HomePage(state, viewModel, ::goTo)
+                            Page.Movies, Page.Shows, Page.Anime -> {
+                                val shelf = Shelf.valueOf(shown.page.name)
+                                TitlesPage(shelf, state.local.shelves[shelf], viewModel::posterUrl) { goTo(shown.page, it.id) }
+                            }
+                            Page.YouTube -> youTube { video ->
+                                viewModel.play(video)
+                                if (state.tv != Tv.Theater) goTo(Page.Remote)
+                            }
+                            Page.Seerr -> RequestsPage(requestsViewModel) { open(it) }
+                            Page.Remote -> {
+                                val playing = state.film?.artId
+                                RemotePage(onScreen, on = state.mode != Mode.Off, viewModel, onCast = state.local.pageOf(playing)?.let { { goTo(it, playing) } })
+                            }
+                            Page.Lights -> LightsPage(room.lights, state.entities, viewModel::turnDial, viewModel::press)
                         }
-                        Page.Seerr -> requests()
-                        Page.Remote -> {
-                            val playing = state.film?.artId
-                            val shelf = state.local.shelves.entries.find { (_, titles) -> titles.any { it.id == playing } }?.key
-                            RemotePage(onScreen, on = state.mode != Mode.Off, viewModel, onCast = shelf?.let { { goTo(it.page, playing) } })
-                        }
-                        Page.Lights -> LightsPage(room.lights, state.entities, viewModel::turnDial, viewModel::press)
                     }
                 }
             }
@@ -213,7 +254,7 @@ internal fun LeftAlone(touches: Int, playing: Boolean, onLeftAlone: (Boolean) ->
     onLeftAlone(true)
 }
 
-/** What stays around every page: the bar above, the dock below, and whatever needs saying in between. */
+/** What stays around every [place], which belongs to a [page]: the bar above, the dock below, and whatever needs saying in between. */
 @Composable
 private fun Frame(
     room: Room,
@@ -222,10 +263,11 @@ private fun Frame(
     viewModel: TheaterViewModel,
     volume: DialState,
     page: Page,
+    place: Place,
     onScreen: OnScreen?,
     goTo: (Page) -> Unit,
     signIn: SignInAgain,
-    content: @Composable (Page) -> Unit,
+    content: @Composable (Place) -> Unit,
 ) {
     val space = LocalSpace.current
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
@@ -235,7 +277,7 @@ private fun Frame(
     ) {
         if (!typing || space != Space.Sideways) TopBar(room, goToRoom, state, viewModel, volume, onScreen.takeIf { page != Page.Remote }) { goTo(Page.Remote) }
         Status(state, viewModel::dismissProblem, signIn)
-        Crossfade(page, Modifier.weight(1f), tween(180), label = "page", content = content)
+        Crossfade(place, Modifier.weight(1f), tween(180), label = "page", content = content)
         if (room.tv != null && state.local.busyWith == null && state.youTube is YouTube.WhoIsWatching) WhoIsWatching(viewModel::press)
         if (!typing && room.pages.size > 1) Dock(room.pages, page) { goTo(it) }
     }

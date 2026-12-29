@@ -74,13 +74,13 @@ fun HestiaApp(store: CredentialStore, volumeButtons: VolumeButtons = VolumeButto
                     aboutViewModel = viewModel(key = "about${jellyfinToken.hashCode()}") {
                         AboutViewModel(JellyfinClient(http, JELLYFIN, jellyfinToken), seerr, FilmingPlaces(http))
                     },
+                    requestsViewModel = viewModel(key = "requests${jellyfinToken.hashCode()}") { RequestsViewModel(seerr) },
                     signIn = SignInAgain(
                         homeAssistant = { keep { copy(homeAssistantToken = null) } },
                         jellyfin = { keep { copy(jellyfinToken = null) } },
                     ),
                     volumeButtons = volumeButtons,
                     onLeftAlone = onLeftAlone,
-                    requests = { RequestsPage(viewModel(key = "requests${jellyfinToken.hashCode()}") { RequestsViewModel(seerr) }) },
                     youTube = { onPlay ->
                         YouTubePage(http, credentials.youTube, { keep { copy(youTube = it) } }, onPlay)
                     },

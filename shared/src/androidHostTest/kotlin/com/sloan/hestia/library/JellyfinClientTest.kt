@@ -1,6 +1,7 @@
 package com.sloan.hestia.library
 
 import com.sloan.hestia.Env
+import com.sloan.hestia.Stop
 import com.sloan.hestia.theaterHttp
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
@@ -90,7 +91,10 @@ class JellyfinClientTest : DescribeSpec({
                 released = LocalDate(1997, 12, 12),
                 imdbId = "tt0120082",
                 tmdbId = 4233,
-                cast = listOf(CastMember("p1", "Neve Campbell", "Sidney Prescott", age = 24), CastMember("p3", "Nobody Known", "", age = null)),
+                cast = listOf(
+                    CastMember(Stop.Actor("p1"), "Neve Campbell", "Sidney Prescott", jellyfin.posterUrl("p1"), age = 24),
+                    CastMember(Stop.Actor("p3"), "Nobody Known", "", jellyfin.posterUrl("p3"), age = null),
+                ),
                 similar = listOf("m3"),
             )
         }
@@ -112,8 +116,8 @@ class JellyfinClientTest : DescribeSpec({
             answer("""{"Items":[{"Id":"m1","Name":"Scream"},{"Id":"m2","Name":"Scream 2"}]}""")
 
             jellyfin.actor("p1") shouldBe Actor(
-                id = "p1",
                 name = "Neve Campbell",
+                photoUrl = jellyfin.posterUrl("p1"),
                 born = LocalDate(1973, 10, 3),
                 died = null,
                 birthplace = "Guelph, Ontario, Canada",
