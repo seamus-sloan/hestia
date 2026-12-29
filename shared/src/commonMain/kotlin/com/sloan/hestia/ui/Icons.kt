@@ -29,6 +29,7 @@ internal object Icons {
             "M8,10.5v3M6.5,12h3M16,12h0.01",
     )
     val Home = icon("M4,11l8,-7 8,7v9H4z")
+    val Leave = icon("M14,4h6v6M20,4l-9,9M18,14v6h-14v-14h6")
     val Left = icon("M15,6l-6,6 6,6")
     val Minus = icon("M5,12h14")
     val More = icon("M12,4.5a0.7,0.7 0 1 0 0.01,0M12,11.3a0.7,0.7 0 1 0 0.01,0M12,18.1a0.7,0.7 0 1 0 0.01,0")

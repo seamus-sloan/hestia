@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -39,8 +40,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sloan.hestia.AboutViewModel
+import com.sloan.hestia.LocalState
 import com.sloan.hestia.TheaterViewModel
-import com.sloan.hestia.library.Episode
 import com.sloan.hestia.library.Order
 import com.sloan.hestia.library.Shelf
 import com.sloan.hestia.library.Title
@@ -59,30 +62,49 @@ private val Order.label
         Order.Shortest -> "Shortest"
     }
 
-/** One shelf of the library as a wall of posters, or one title opened from it. [titles] is null until the shelf loads. */
+/**
+ * One shelf of the library as a wall of posters, or wherever the [trail] of taps from it leads, which may be a title on
+ * another shelf.
+ */
 @Composable
 internal fun TitlesPage(
     shelf: Shelf,
-    titles: List<Title>?,
-    episodes: Map<String, List<Episode>>,
-    openId: String?,
-    onOpen: (String?) -> Unit,
+    local: LocalState,
+    trail: List<Stop>,
+    follow: (List<Stop>) -> Unit,
     viewModel: TheaterViewModel,
+    aboutViewModel: AboutViewModel,
 ) {
+    val titles = local.shelves[shelf]
     var text by rememberSaveable { mutableStateOf("") }
     var genre by rememberSaveable { mutableStateOf<String?>(null) }
     var order by rememberSaveable { mutableStateOf(Order.Newest) }
     val wall = rememberLazyGridState()
-    val open = titles?.find { it.id == openId }
+    val library = local.shelves.values.flatten()
+    fun find(stop: Stop?) = library.find { it.id == stop?.id }
+    val here = trail.lastOrNull()
+    val pages = rememberSaveableStateHolder()
 
     when {
         titles == null -> Message("Loading")
-        titles.isEmpty() -> Message("Nothing here yet")
-        open != null -> {
-            BackHandler { onOpen(null) }
-            if (open.isSeries) SeriesPage(open, episodes[open.id], viewModel) { onOpen(null) }
-            else MoviePage(open, titles, viewModel, onOpen) { onOpen(null) }
+        here != null && (here.isActor || find(here) != null) -> {
+            val back = { follow(trail.dropLast(1)) }
+            val open = { stop: Stop -> follow(trail + stop) }
+            val about by aboutViewModel.state.collectAsStateWithLifecycle()
+            BackHandler(onBack = back)
+            pages.SaveableStateProvider("${trail.size}${here.id}") {
+                val title = find(here)
+                if (title == null) ActorPage(here.id, find(trail.getOrNull(trail.size - 2)), library, aboutViewModel, about, viewModel::posterUrl, open, back)
+                else {
+                    val episodeId = local.player?.nowPlaying?.takeIf { it.artId == title.id && title.isSeries }?.itemId
+                    LaunchedEffect(title.id) { aboutViewModel.loadTitle(title.id, title.isSeries) }
+                    LaunchedEffect(episodeId) { episodeId?.let(aboutViewModel::loadEpisode) }
+                    if (title.isSeries) SeriesPage(title, local.episodes[title.id], library, viewModel, about, episodeId, open, back)
+                    else MoviePage(title, library, viewModel, about, open, back)
+                }
+            }
         }
+        titles.isEmpty() -> Message("Nothing here yet")
         else -> {
             val found = remember(titles, text, genre, order) { titles.browse(text, genre, order) }
             val scope = rememberCoroutineScope()
@@ -96,7 +118,7 @@ internal fun TitlesPage(
                 if (found.isEmpty()) Message("Nothing matches. Try fewer letters or another genre.")
                 else Row(Modifier.weight(1f)) {
                     PosterWall(Modifier.weight(1f), wall) {
-                        items(found, key = Title::id) { Poster(it.name, viewModel.posterUrl(it.id)) { onOpen(it.id) } }
+                        items(found, key = Title::id) { Poster(it.name, viewModel.posterUrl(it.id)) { follow(listOf(Stop(it.id))) } }
                     }
                     if (order == Order.AToZ && LocalSpace.current != Space.Sideways) {
                         LetterStrip(found.mapTo(mutableSetOf(), Title::letter)) { letter ->

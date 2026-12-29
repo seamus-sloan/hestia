@@ -21,7 +21,7 @@ Hestia runs the whole theater from one place: it wakes the projector, sets the r
 ## Positioning
 
 - **The evening is the unit, not the device.** Picking a film wakes the projector, switches every input and starts it. No screen is about a single box.
-- **It talks straight to the home's own servers.** There is no Hestia account and no Hestia server.
+- **It talks straight to the home's own servers.** There is no Hestia account and no Hestia server. Only YouTube, posters from TMDB and filming locations from Wikidata come from outside.
 
 ## Operating Context
 
@@ -29,6 +29,7 @@ Hestia runs the whole theater from one place: it wakes the projector, sets the r
 - **Jellyfin** holds the library and plays on the projector. Its libraries are Movies, Shows and Anime.
 - **The Samsung TV** opens its own apps when asked over the home network, which Home Assistant can't do.
 - **Seerr** takes requests for what the library lacks, signed in through Jellyfin.
+- **Wikidata** says where a title was filmed. It is asked with the title's IMDb id and nothing else.
 - **YouTube** plays in the projector's own app, from each person's subscriptions.
 - **The `opener/` app** on the projector starts Jellyfin, because the remote protocol can't.
 - One home's servers and entities are built in from `.env`.
@@ -38,6 +39,9 @@ Hestia runs the whole theater from one place: it wakes the projector, sets the r
 - **Pages:** Home, Movies, Shows, Anime, YouTube, Seerr, Remote and Lights. Remote opens by itself when something starts, and shows it beside the pad.
 - **Rooms:** Theater, Gaming, Living room, Bedroom and Office, picked at the top of every page and remembered by each device. A room shows only what it has: Gaming and Office have only lights, and the Living room and Bedroom have every page but Lights.
 - **Home** opens on "Continue watching": half-watched films and episodes and the next episode of each series, last watched first. Anything watched for less than two minutes is left out. Removing something hides it on every device of that Jellyfin user until it is watched again, and changes nothing about its place or history.
+- **A title's page** shows its scores, its cast with their age when it came out, more like it, and where it was filmed. The cast, birthdays and lookalikes come from Jellyfin, the scores and the director from Seerr. Shows have no IMDb score, because Seerr has none, and Wikidata knows where only about half of the library was filmed. What a source doesn't know is left out.
+- **An actor's page** shows their life, what else the library has them in, and what they were in within a year of the title it was opened from. That stands in for "while filming", because no source has filming dates. Something the library lacks can be requested from there.
+- **IMDb's own pages** for titles, trivia, filming locations and actors open outside Hestia.
 - **Replacing what's playing** asks first, wherever the tap was, and so does turning it off with a tap. The next episode button and holding Turn off don't.
 - **The Bedroom's Samsung TV** plays the library and opens YouTube videos, but doesn't tell which video is on, so those get only the remote. It has no modes, only on and off.
 - **The Living room's Roku TV** does the same, and wakes when something starts. Jellyfin's server can't control its Jellyfin app, so pause, skip and stop press the remote's keys, the bar only shows the place, and captions are changed on the TV. When YouTube asks who's watching, the app presses OK, which picks whoever YouTube suggests. It tells neither its volume nor its picture mode, so neither is shown.

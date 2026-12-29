@@ -15,6 +15,7 @@ import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.setSingletonImageLoaderFactory
 import coil3.network.ktor3.KtorNetworkFetcherFactory
+import com.sloan.hestia.AboutViewModel
 import com.sloan.hestia.CredentialStore
 import com.sloan.hestia.Credentials
 import com.sloan.hestia.JELLYFIN
@@ -24,12 +25,12 @@ import com.sloan.hestia.SeerrSignIn
 import com.sloan.hestia.Services
 import com.sloan.hestia.TheaterViewModel
 import com.sloan.hestia.approvedBy
+import com.sloan.hestia.gear.Tv
+import com.sloan.hestia.library.FilmingPlaces
 import com.sloan.hestia.library.JellyfinClient
 import com.sloan.hestia.requests.RequestsViewModel
 import com.sloan.hestia.requests.SeerrClient
-import com.sloan.hestia.gear.Tv
 import com.sloan.hestia.theaterHttp
-import io.ktor.client.HttpClient
 
 /**
  * The whole app. Asks for whatever sign-in [store] is missing, then shows the theater. [onLeftAlone] learns when nobody
@@ -56,36 +57,38 @@ fun HestiaApp(store: CredentialStore, volumeButtons: VolumeButtons = VolumeButto
             jellyfinToken == null -> QuickConnectSetup("Jellyfin", remember { JellyfinSignIn(http, JELLYFIN) }) {
                 keep { copy(jellyfinToken = it) }
             }
-            else -> TheaterScreen(
-                room = credentials.room,
-                goToRoom = { keep { copy(room = it) } },
-                // shortcut: a room left behind keeps listening until the app closes, clear it once there are more than a few
-                viewModel = viewModel(key = "${credentials.tv}$homeToken$jellyfinToken".hashCode().toString()) {
-                    TheaterViewModel(Services(http, homeToken, jellyfinToken, credentials.tv))
-                },
-                signIn = SignInAgain(
-                    homeAssistant = { keep { copy(homeAssistantToken = null) } },
-                    jellyfin = { keep { copy(jellyfinToken = null) } },
-                ),
-                volumeButtons = volumeButtons,
-                onLeftAlone = onLeftAlone,
-                requests = { Requests(http, credentials.seerrCookie, jellyfinToken) { keep { copy(seerrCookie = it) } } },
-                youTube = { onPlay ->
-                    YouTubePage(http, credentials.youTube, { keep { copy(youTube = it) } }, onPlay)
-                },
-            )
+            else -> {
+                // Seerr takes Jellyfin's word for who this is, so nobody ever signs in to it by hand.
+                val seerr = remember(jellyfinToken) {
+                    SeerrClient(http, SEERR, credentials.seerrCookie) {
+                        SeerrSignIn(http, SEERR).approvedBy(JellyfinClient(http, JELLYFIN, jellyfinToken)).also { keep { copy(seerrCookie = it) } }
+                    }
+                }
+                TheaterScreen(
+                    room = credentials.room,
+                    goToRoom = { keep { copy(room = it) } },
+                    // shortcut: a room left behind keeps listening until the app closes, clear it once there are more than a few
+                    viewModel = viewModel(key = "${credentials.tv}$homeToken$jellyfinToken".hashCode().toString()) {
+                        TheaterViewModel(Services(http, homeToken, jellyfinToken, credentials.tv))
+                    },
+                    aboutViewModel = viewModel(key = "about${jellyfinToken.hashCode()}") {
+                        AboutViewModel(JellyfinClient(http, JELLYFIN, jellyfinToken), seerr, FilmingPlaces(http))
+                    },
+                    signIn = SignInAgain(
+                        homeAssistant = { keep { copy(homeAssistantToken = null) } },
+                        jellyfin = { keep { copy(jellyfinToken = null) } },
+                    ),
+                    volumeButtons = volumeButtons,
+                    onLeftAlone = onLeftAlone,
+                    requests = { RequestsPage(viewModel(key = "requests${jellyfinToken.hashCode()}") { RequestsViewModel(seerr) }) },
+                    youTube = { onPlay ->
+                        YouTubePage(http, credentials.youTube, { keep { copy(youTube = it) } }, onPlay)
+                    },
+                )
+            }
         }
     }
 }
 
 /** The screen this device controls. A room without one still needs the lights. */
 private val Credentials.tv get() = room.tv ?: Tv.Theater
-
-/** Seerr takes Jellyfin's word for who this is, so nobody ever signs in to it by hand. */
-@Composable
-private fun Requests(http: HttpClient, cookie: String?, jellyfinToken: String, onSignedIn: (String) -> Unit) = RequestsPage(
-    viewModel(key = "requests${jellyfinToken.hashCode()}") {
-        val jellyfin = JellyfinClient(http, JELLYFIN, jellyfinToken)
-        RequestsViewModel(SeerrClient(http, SEERR, cookie) { SeerrSignIn(http, SEERR).approvedBy(jellyfin).also(onSignedIn) })
-    },
-)

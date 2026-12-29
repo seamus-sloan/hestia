@@ -15,6 +15,7 @@ import io.ktor.http.appendPathSegments
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.datetime.LocalDate
 import kotlinx.io.IOException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -36,6 +37,12 @@ private val BARELY_STARTED = 2.minutes
 
 /** How many watched episodes to look through for when each series was last watched. */
 private const val WATCHED_LIMIT = "100"
+
+private const val SIMILAR_LIMIT = "12"
+private val ON_SCREEN = setOf("Actor", "GuestStar")
+
+/** Jellyfin writes a day as a moment on it, such as 1997-12-12T05:00:00.0000000Z. */
+private fun date(moment: String?) = moment?.let { LocalDate.parse(it.substringBefore('T')) }
 
 private fun episodeLabel(season: Int?, number: Int?, name: String) = "S$season E$number, $name"
 
@@ -76,6 +83,54 @@ class JellyfinClient(
         appendPathSegments("Shows", seriesId, "Episodes")
         parameters.append("fields", "Overview")
     }.map(ItemDto::toEpisode)
+
+    /** Returns what else there is to know about a title or an episode. */
+    suspend fun about(id: String): About {
+        val item = item(id)
+        val released = date(item.premiere)
+        val cast = item.people.filter { it.type in ON_SCREEN }.distinctBy(PersonDto::id)
+        val birthdays = if (cast.isEmpty()) emptyMap() else items {
+            appendPathSegments("Items")
+            parameters.append("ids", cast.joinToString(",", transform = PersonDto::id))
+        }.associate { it.id to date(it.premiere) }
+        val similar = items {
+            appendPathSegments("Items", id, "Similar")
+            parameters.append("limit", SIMILAR_LIMIT)
+        }
+        return About(
+            tagline = item.taglines.firstOrNull(),
+            certificate = item.certificate,
+            released = released,
+            imdbId = item.providerIds["Imdb"],
+            tmdbId = item.providerIds["Tmdb"]?.toIntOrNull(),
+            cast = cast.map { CastMember(it.id, it.name, it.role.orEmpty(), age = released?.let { day -> birthdays[it.id]?.ageOn(day) }) },
+            similar = similar.map(ItemDto::id),
+        )
+    }
+
+    /** Returns someone from the cast. Asking also makes Jellyfin look up a person it knows little about, for the next time. */
+    suspend fun actor(id: String): Actor {
+        val item = item(id)
+        val titles = items {
+            appendPathSegments("Items")
+            parameters.append("personIds", id)
+            parameters.append("includeItemTypes", "Movie,Series")
+            parameters.append("recursive", "true")
+            parameters.append("sortBy", "PremiereDate")
+            parameters.append("sortOrder", "Descending")
+        }
+        return Actor(
+            id = id,
+            name = item.name,
+            born = date(item.premiere),
+            died = date(item.end),
+            birthplace = item.locations.firstOrNull(),
+            story = item.overview.orEmpty(),
+            imdbId = item.providerIds["Imdb"],
+            tmdbId = item.providerIds["Tmdb"]?.toIntOrNull(),
+            titles = titles.map(ItemDto::id),
+        )
+    }
 
     /** Returns the episode that follows the one playing, or null when there is none. */
     suspend fun episodeAfter(playing: NowPlaying): Episode? {
@@ -180,6 +235,8 @@ class JellyfinClient(
         parameters.append("maxWidth", maxWidth.toString())
     }
 
+    private suspend fun item(id: String) = json.decodeFromString<ItemDto>(get { appendPathSegments("Items", id) })
+
     private suspend fun items(address: URLBuilder.() -> Unit) = json.decodeFromString<ItemsDto>(get(address)).items
 
     private suspend fun get(address: URLBuilder.() -> Unit): String = http.send(server) {
@@ -218,6 +275,15 @@ private class ItemDto(
     @SerialName("SeriesName") val seriesName: String? = null,
     @SerialName("SeriesId") val seriesId: String? = null,
     @SerialName("UserData") val userData: UserDataDto = UserDataDto(),
+    /** When a title came out, or a person was born. */
+    @SerialName("PremiereDate") val premiere: String? = null,
+    /** When a series ended, or a person died. */
+    @SerialName("EndDate") val end: String? = null,
+    @SerialName("OfficialRating") val certificate: String? = null,
+    @SerialName("Taglines") val taglines: List<String> = emptyList(),
+    @SerialName("ProviderIds") val providerIds: Map<String, String?> = emptyMap(),
+    @SerialName("ProductionLocations") val locations: List<String> = emptyList(),
+    @SerialName("People") val people: List<PersonDto> = emptyList(),
 ) {
     fun toTitle() = Title(
         id = id,
@@ -253,6 +319,14 @@ private class ItemDto(
         resumeAt = ticks(userData.positionTicks),
     )
 }
+
+@Serializable
+private class PersonDto(
+    @SerialName("Id") val id: String,
+    @SerialName("Name") val name: String,
+    @SerialName("Role") val role: String? = null,
+    @SerialName("Type") val type: String? = null,
+)
 
 @Serializable
 private class PreferencesDto(@SerialName("CustomPrefs") val custom: Map<String, String?> = emptyMap())

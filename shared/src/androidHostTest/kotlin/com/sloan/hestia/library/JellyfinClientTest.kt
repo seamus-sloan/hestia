@@ -7,6 +7,7 @@ import io.kotest.matchers.shouldBe
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -68,6 +69,61 @@ class JellyfinClientTest : DescribeSpec({
             answer("""{"Items":[]}""")
             jellyfin.titles(Shelf.Movies)
             server.takeRequest().headers["Authorization"] shouldBe "MediaBrowser Token=\"secret\""
+        }
+    }
+
+    describe("about") {
+        it("returns the cast with their ages when it came out") {
+            answer(
+                """{"Id":"m1","Name":"Scream 2","PremiereDate":"1997-12-12T05:00:00.0000000Z","OfficialRating":"R","Taglines":["One step too far."],
+                    "ProviderIds":{"Imdb":"tt0120082","Tmdb":"4233"},"People":[
+                    {"Id":"p1","Name":"Neve Campbell","Role":"Sidney Prescott","Type":"Actor"},
+                    {"Id":"p2","Name":"Cathy Konrad","Type":"Producer"},
+                    {"Id":"p3","Name":"Nobody Known","Type":"GuestStar"}]}""",
+            )
+            answer("""{"Items":[{"Id":"p1","Name":"Neve Campbell","PremiereDate":"1973-10-03T04:00:00.0000000Z"},{"Id":"p3","Name":"Nobody Known"}]}""")
+            answer("""{"Items":[{"Id":"m3","Name":"Scream 3"}]}""")
+
+            jellyfin.about("m1") shouldBe About(
+                tagline = "One step too far.",
+                certificate = "R",
+                released = LocalDate(1997, 12, 12),
+                imdbId = "tt0120082",
+                tmdbId = 4233,
+                cast = listOf(CastMember("p1", "Neve Campbell", "Sidney Prescott", age = 24), CastMember("p3", "Nobody Known", "", age = null)),
+                similar = listOf("m3"),
+            )
+        }
+
+        it("copes with a title nothing is known about") {
+            answer("""{"Id":"m1","Name":"Home video"}""")
+            answer("""{"Items":[]}""")
+
+            jellyfin.about("m1") shouldBe About()
+        }
+    }
+
+    describe("actor") {
+        it("returns their life and what the library has them in") {
+            answer(
+                """{"Id":"p1","Name":"Neve Campbell","PremiereDate":"1973-10-03T04:00:00.0000000Z","ProductionLocations":["Guelph, Ontario, Canada"],
+                    "Overview":"A Canadian actress.","ProviderIds":{"Imdb":"nm0000117","Tmdb":"9206"}}""",
+            )
+            answer("""{"Items":[{"Id":"m1","Name":"Scream"},{"Id":"m2","Name":"Scream 2"}]}""")
+
+            jellyfin.actor("p1") shouldBe Actor(
+                id = "p1",
+                name = "Neve Campbell",
+                born = LocalDate(1973, 10, 3),
+                died = null,
+                birthplace = "Guelph, Ontario, Canada",
+                story = "A Canadian actress.",
+                imdbId = "nm0000117",
+                tmdbId = 9206,
+                titles = listOf("m1", "m2"),
+            )
+            server.takeRequest()
+            server.takeRequest().url.queryParameter("personIds") shouldBe "p1"
         }
     }
 

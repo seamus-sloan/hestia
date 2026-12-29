@@ -56,17 +56,17 @@ private fun apps(viewModel: TheaterViewModel) = listOf(
     RemoteKey("YouTube", Icons.Video) { viewModel.open(App.YouTube) },
 )
 
-/** The remote of a screen that is [on] or can be turned on, beside what's playing when something is. */
+/** The remote of a screen that is [on] or can be turned on, beside what's playing when something is. [onCast] opens who is in it. */
 @Composable
-internal fun RemotePage(onScreen: OnScreen?, on: Boolean, viewModel: TheaterViewModel) {
+internal fun RemotePage(onScreen: OnScreen?, on: Boolean, viewModel: TheaterViewModel, onCast: (() -> Unit)?) {
     val power = @Composable { modifier: Modifier ->
         PowerBlock(on, { viewModel.switchTo(Mode.Movie) }, viewModel::turnScreenOff, { viewModel.switchTo(Mode.Off) }, modifier)
     }
-    if (onScreen == null) IdleRemote(viewModel, okLit = on, power) else PlayingRemote(onScreen, viewModel, power)
+    if (onScreen == null) IdleRemote(viewModel, okLit = on, power) else PlayingRemote(onScreen, viewModel, onCast, power)
 }
 
 @Composable
-private fun PlayingRemote(onScreen: OnScreen, viewModel: TheaterViewModel, power: @Composable (Modifier) -> Unit) {
+private fun PlayingRemote(onScreen: OnScreen, viewModel: TheaterViewModel, onCast: (() -> Unit)?, power: @Composable (Modifier) -> Unit) {
     val space = LocalSpace.current
     val keys = @Composable { modifier: Modifier ->
         moves(viewModel).take(2).forEach { KeyBlock(it, modifier) }
@@ -76,12 +76,12 @@ private fun PlayingRemote(onScreen: OnScreen, viewModel: TheaterViewModel, power
         val room = DpSize(maxWidth, maxHeight)
         when (space) {
             Space.Sideways -> Row(Modifier.fillMaxSize(), Arrangement.spacedBy(18.dp), Alignment.CenterVertically) {
-                Player(onScreen, viewModel, Modifier.weight(1f).fillMaxHeight())
+                Player(onScreen, viewModel, onCast, Modifier.weight(1f).fillMaxHeight())
                 Pad(viewModel::press, min(room.height, PAD_SIZE), okLit = false)
                 Column(Modifier.width(92.dp).fillMaxHeight(), Arrangement.spacedBy(space.gap)) { keys(Modifier.weight(1f)) }
             }
             Space.Roomy -> Row(Modifier.fillMaxSize(), Arrangement.spacedBy(56.dp), Alignment.CenterVertically) {
-                Player(onScreen, viewModel, Modifier.weight(1f).fillMaxHeight())
+                Player(onScreen, viewModel, onCast, Modifier.weight(1f).fillMaxHeight())
                 val pad = min(min(room.height - 104.dp, room.width * 0.34f), PAD_SIZE)
                 Column(Modifier.width(pad), Arrangement.spacedBy(20.dp)) {
                     Pad(viewModel::press, pad, okLit = false)

@@ -5,6 +5,7 @@ import com.sloan.hestia.theaterHttp
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -60,6 +61,67 @@ class SeerrClientTest : DescribeSpec({
             answer("""{"results":[]}""")
             seerr.search("dune")
             server.takeRequest().headers["Cookie"] shouldBe "connect.sid=abc"
+        }
+    }
+
+    describe("ratings") {
+        it("returns a movie's scores from IMDb and Rotten Tomatoes") {
+            answer(
+                """{"rt":{"url":"https://www.rottentomatoes.com/m/scream_2","criticsScore":83,"audienceScore":59},
+                    "imdb":{"criticsScore":6.4}}""",
+            )
+
+            seerr.ratings(4233, isSeries = false) shouldBe Ratings(6.4, 83, 59, "https://www.rottentomatoes.com/m/scream_2")
+            server.takeRequest().url.encodedPath shouldBe "/api/v1/movie/4233/ratingscombined"
+        }
+
+        it("returns a show's scores, which only Rotten Tomatoes has") {
+            answer("""{"url":"https://www.rottentomatoes.com/tv/bleach","audienceScore":81}""")
+
+            seerr.ratings(30984, isSeries = true) shouldBe Ratings(null, null, 81, "https://www.rottentomatoes.com/tv/bleach")
+            server.takeRequest().url.encodedPath shouldBe "/api/v1/tv/30984/ratings"
+        }
+    }
+
+    describe("makers") {
+        it("returns who directed a movie") {
+            answer("""{"credits":{"crew":[{"name":"Cathy Konrad","job":"Producer"},{"name":"Wes Craven","job":"Director"}]}}""")
+            seerr.makers(4233, isSeries = false) shouldBe listOf("Wes Craven")
+        }
+
+        it("returns who created a show") {
+            answer("""{"createdBy":[{"name":"Dan Erickson"}],"credits":{"crew":[{"name":"Someone","job":"Director"}]}}""")
+            seerr.makers(95396, isSeries = true) shouldBe listOf("Dan Erickson")
+        }
+    }
+
+    describe("credits") {
+        it("returns parts with a date") {
+            answer(
+                """{"cast":[
+                    {"id":617,"mediaType":"movie","title":"Wild Things","releaseDate":"1998-03-20","character":"Suzie Toller","popularity":11.7,
+                     "mediaInfo":{"status":5,"jellyfinMediaId":"m9"}},
+                    {"id":618,"mediaType":"movie","title":"Unreleased","releaseDate":"","character":"Someone"}]}""",
+            )
+
+            seerr.credits(9206) shouldBe listOf(
+                Credit(
+                    Wanted(617, false, "Wild Things", 1998, "", null, null, Availability.InLibrary, libraryId = "m9"),
+                    role = "Suzie Toller",
+                    released = LocalDate(1998, 3, 20),
+                    popularity = 11.7,
+                ),
+            )
+        }
+
+        it("leaves out appearances as themselves") {
+            answer(
+                """{"cast":[
+                    {"id":1,"mediaType":"tv","name":"The View","firstAirDate":"1997-08-11","character":"Self"},
+                    {"id":2,"mediaType":"tv","name":"Tonight","firstAirDate":"1997-08-11","character":"","genreIds":[10767]}]}""",
+            )
+
+            seerr.credits(9206) shouldBe emptyList()
         }
     }
 

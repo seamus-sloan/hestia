@@ -227,11 +227,14 @@ Only something that would end the film asks first. A Raised card over a dimmed p
 ### The Glow
 The fire behind every page (`Glow.kt`). Its height follows the volume, or the lights in a room without any, and a ring of light spreads through it when that changes. It darkens while something plays and stops while the app sleeps. It is drawn at an eighth of its size and stretched, because a tablet can't fill the screen with this many gradients in time.
 
+### A Title's Page
+Rows of 116dp tiles, each a poster or a portrait with its name and one or two details under it (`AboutPage.kt`). Scores are 48dp Wells beside the story, Raised where they sit in a Well already, and each opens its source. On a phone they come after the buttons, so Play stays in reach. A show keeps all this behind "Cast and more", next to its seasons, and opens on it when an episode is playing. A pill with an arrow leaving a box goes outside Hestia. Back stays put while the page scrolls under it.
+
 ### The Pad
 Four arrows around OK (`RemotePage.kt`). A swipe anywhere on it, OK included, moves one step that way as soon as the finger has gone 32dp. Anything shorter is still a tap on whatever is under it. OK is lit while nothing plays; while the screen is off, Turn on is lit instead.
 
 ### The Player
-What the Remote page shows beside the pad while something plays (`Player.kt`): the picture, the name, how far in it is, and the controls. Pause is the only lit control, so the pad's OK rests until nothing plays. Next episode shows only when there is one. Dragging the bar jumps when the finger lets go. A video that doesn't tell its length gets only pause and stop.
+What the Remote page shows beside the pad while something plays (`Player.kt`): the picture, the name, how far in it is, and the controls. Pause is the only lit control, so the pad's OK rests until nothing plays. Next episode shows only when there is one. The picture opens who is in it, with a "Who's in this?" badge, for anything from the library. Dragging the bar jumps when the finger lets go. A video that doesn't tell its length gets only pause and stop.
 
 ### The Sleep Screen
 Posters drift past a dark vignette with a slowly wandering clock. While something plays, its poster, its name and when it ends wander along with the clock. PlayStation shows a gamepad.

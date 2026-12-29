@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -36,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sloan.hestia.AboutViewModel
 import com.sloan.hestia.TheaterState
 import com.sloan.hestia.TheaterViewModel
 import com.sloan.hestia.gear.Mode
@@ -43,6 +45,7 @@ import com.sloan.hestia.gear.Room
 import com.sloan.hestia.gear.Tv
 import com.sloan.hestia.gear.YouTube
 import com.sloan.hestia.library.Shelf
+import com.sloan.hestia.film
 import com.sloan.hestia.playing
 import com.sloan.hestia.youTube
 import com.sloan.hestia.youtube.Video
@@ -70,6 +73,11 @@ internal enum class Space(val margin: Dp, val gap: Dp, val bar: Dp) {
     Roomy(margin = 40.dp, gap = 16.dp, bar = 56.dp),
 }
 
+private val TrailSaver = listSaver<List<Stop>, String>(
+    save = { stops -> stops.flatMap { listOf(it.id, it.isActor.toString()) } },
+    restore = { saved -> saved.chunked(2) { (id, isActor) -> Stop(id, isActor.toBoolean()) } },
+)
+
 internal val LocalSpace = staticCompositionLocalOf { Space.Roomy }
 
 private fun spaceFor(height: Dp) = if (height < 520.dp) Space.Sideways else Space.Roomy
@@ -95,6 +103,7 @@ internal fun TheaterScreen(
     room: Room,
     goToRoom: (Room) -> Unit,
     viewModel: TheaterViewModel,
+    aboutViewModel: AboutViewModel,
     signIn: SignInAgain,
     volumeButtons: VolumeButtons,
     onLeftAlone: (Boolean) -> Unit,
@@ -103,7 +112,7 @@ internal fun TheaterScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var page by rememberSaveable(room) { mutableStateOf(room.pages.first()) }
-    var openTitle by rememberSaveable(room) { mutableStateOf<String?>(null) }
+    var trail by rememberSaveable(room, stateSaver = TrailSaver) { mutableStateOf(emptyList()) }
     var wasShowing by rememberSaveable(room) { mutableStateOf(false) }
     var touches by remember { mutableIntStateOf(0) }
     var asleep by remember { mutableStateOf(false) }
@@ -114,7 +123,7 @@ internal fun TheaterScreen(
 
     fun goTo(next: Page, title: String? = null) {
         page = next
-        openTitle = title
+        trail = listOfNotNull(title?.let { Stop(it) })
     }
 
     DisposableEffect(hasVolume, volume) {
@@ -160,16 +169,18 @@ internal fun TheaterScreen(
                 Frame(room, goToRoom, state, viewModel, volume, page, onScreen, ::goTo, signIn) {
                     when (it) {
                         Page.Home -> HomePage(state, viewModel, ::goTo)
-                        Page.Movies, Page.Shows, Page.Anime -> {
-                            val shelf = Shelf.valueOf(it.name)
-                            TitlesPage(shelf, state.local.shelves[shelf], state.local.episodes, openTitle, { id -> openTitle = id }, viewModel)
-                        }
+                        Page.Movies, Page.Shows, Page.Anime ->
+                            TitlesPage(Shelf.valueOf(it.name), state.local, trail, { stops -> trail = stops }, viewModel, aboutViewModel)
                         Page.YouTube -> youTube { video ->
                             viewModel.play(video)
                             if (state.tv != Tv.Theater) goTo(Page.Remote)
                         }
                         Page.Seerr -> requests()
-                        Page.Remote -> RemotePage(onScreen, on = state.mode != Mode.Off, viewModel)
+                        Page.Remote -> {
+                            val playing = state.film?.artId
+                            val shelf = state.local.shelves.entries.find { (_, titles) -> titles.any { it.id == playing } }?.key
+                            RemotePage(onScreen, on = state.mode != Mode.Off, viewModel, onCast = shelf?.let { { goTo(it.page, playing) } })
+                        }
                         Page.Lights -> LightsPage(room.lights, state.entities, viewModel::turnDial, viewModel::press)
                     }
                 }

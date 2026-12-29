@@ -31,7 +31,7 @@ import com.sloan.hestia.requests.Availability
 import com.sloan.hestia.requests.RequestsViewModel
 import com.sloan.hestia.requests.Wanted
 
-private val Availability.label
+internal val Availability.label
     get() = when (this) {
         Availability.Missing -> null
         Availability.Requested -> "Requested"
@@ -69,7 +69,7 @@ internal fun RequestsPage(viewModel: RequestsViewModel) {
 }
 
 @Composable
-private fun WantedDetail(wanted: Wanted, problem: String?, onRequest: () -> Unit, onBack: () -> Unit) = DetailPage(
+internal fun WantedDetail(wanted: Wanted, problem: String?, onRequest: () -> Unit, onBack: () -> Unit) = DetailPage(
     name = wanted.name,
     facts = listOfNotNull(wanted.year?.toString(), if (wanted.isSeries) "Show" else "Movie").joinToString(", "),
     overview = wanted.overview,

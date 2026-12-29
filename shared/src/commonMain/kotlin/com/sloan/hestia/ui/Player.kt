@@ -1,6 +1,8 @@
 package com.sloan.hestia.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -15,8 +17,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,8 +31,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -55,9 +62,9 @@ private const val WIDEST_TRANSPORT = 6.3f
 /** How long a jump is trusted over the projector, which takes a few seconds to report it. */
 private val SEEK_SETTLE = 6.seconds
 
-/** What's playing and how to control it. A video the projector tells little about gets only what it can do. */
+/** What's playing and how to control it. A video the projector tells little about gets only what it can do. A tap on the picture runs [onCast]. */
 @Composable
-internal fun Player(onScreen: OnScreen, viewModel: TheaterViewModel, modifier: Modifier = Modifier) =
+internal fun Player(onScreen: OnScreen, viewModel: TheaterViewModel, onCast: (() -> Unit)?, modifier: Modifier = Modifier) =
     BoxWithConstraints(modifier, propagateMinConstraints = true) {
         val film = onScreen.film
         val playhead = rememberPlayhead(film, viewModel::seek)
@@ -65,17 +72,27 @@ internal fun Player(onScreen: OnScreen, viewModel: TheaterViewModel, modifier: M
         val stacked = roomy && maxHeight >= TALL_ENOUGH_TO_STACK
         Column(verticalArrangement = Arrangement.spacedBy(if (roomy) 14.dp else 6.dp, Alignment.CenterVertically)) {
             if (stacked) {
-                Art(onScreen.artUrl, Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(max = 330.dp).fillMaxHeight())
+                Scene(onScreen.artUrl, onCast, Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(max = 330.dp).fillMaxHeight())
                 Names(onScreen, playhead, 40f)
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Art(onScreen.artUrl, Modifier.width(190.dp).aspectRatio(16f / 9f))
+                    Scene(onScreen.artUrl, onCast, Modifier.width(190.dp).aspectRatio(16f / 9f))
                     Names(onScreen, playhead, 24f)
                 }
             }
             if (film != null && film.length.isPositive()) SeekBar(film, playhead, movable = onScreen.skip == null)
             Transport(onScreen, playhead, viewModel)
         }
+    }
+
+@Composable
+private fun Scene(url: String?, onCast: (() -> Unit)?, modifier: Modifier) =
+    Art(url, if (onCast == null) modifier else modifier.clip(RoundedCornerShape(26.dp)).clickable(role = Role.Button, onClick = onCast)) {
+        if (onCast != null) Label(
+            "Who's in this?",
+            Modifier.align(Alignment.BottomEnd).padding(12.dp).clip(CircleShape).background(Hearth.SolidWell).padding(horizontal = 14.dp, vertical = 8.dp),
+            size = 15.sp,
+        )
     }
 
 @Composable

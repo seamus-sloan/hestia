@@ -12,6 +12,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.appendPathSegments
 import io.ktor.http.encodeURLParameter
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -32,7 +34,12 @@ data class Wanted(
     val posterUrl: String?,
     val backdropUrl: String?,
     val availability: Availability,
+    /** Its id in Jellyfin, once it is there. */
+    val libraryId: String? = null,
 )
+
+/** TMDB's genres for talk shows and news, where actors only visit. */
+private val VISITS = setOf(10767, 10763)
 
 private val TURNED_AWAY = setOf(401, 403)
 
@@ -71,6 +78,21 @@ class SeerrClient(
             )
         }
     }
+
+    suspend fun ratings(tmdbId: Int, isSeries: Boolean): Ratings =
+        if (isSeries) read<TomatoesDto>("tv", tmdbId, "ratings").toRatings(imdb = null)
+        else read<RatingsDto>("movie", tmdbId, "ratingscombined").run { (tomatoes ?: TomatoesDto()).toRatings(imdb?.score) }
+
+    /** Returns who directed a movie or created a show. */
+    suspend fun makers(tmdbId: Int, isSeries: Boolean): List<String> =
+        if (isSeries) read<DetailsDto>("tv", tmdbId).creators.map(CrewDto::name)
+        else read<DetailsDto>("movie", tmdbId).credits.crew.filter { it.job == "Director" }.map(CrewDto::name)
+
+    /** Returns every part an actor has had, except as themselves. */
+    suspend fun credits(actorTmdbId: Int): List<Credit> = read<PartsDto>("person", actorTmdbId, "combined_credits").cast.mapNotNull(ResultDto::toCredit)
+
+    private suspend inline fun <reified T> read(kind: String, id: Int, vararg rest: String): T =
+        json.decodeFromString(send { url { appendPathSegments("api", "v1", kind, id.toString(), *rest) } }.bodyAsText())
 
     private suspend fun results(configure: HttpRequestBuilder.() -> Unit): List<Wanted> {
         val answer = send(configure).bodyAsText()
@@ -113,12 +135,23 @@ private class ResultDto(
     val posterPath: String? = null,
     val backdropPath: String? = null,
     val mediaInfo: MediaInfoDto? = null,
+    val character: String? = null,
+    val genreIds: List<Int> = emptyList(),
+    val popularity: Double = 0.0,
 ) {
+    private val released get() = (releaseDate ?: firstAirDate)?.ifEmpty { null }
+
+    fun toCredit(): Credit? {
+        val day = released ?: return null
+        if (character.orEmpty().startsWith("Self") || genreIds.any(VISITS::contains)) return null
+        return Credit(toWanted(), character.orEmpty(), LocalDate.parse(day), popularity)
+    }
+
     fun toWanted() = Wanted(
         tmdbId = id,
         isSeries = mediaType == "tv",
         name = title ?: name ?: "Untitled",
-        year = (releaseDate ?: firstAirDate)?.take(4)?.toIntOrNull(),
+        year = released?.take(4)?.toIntOrNull(),
         overview = overview.orEmpty(),
         posterUrl = posterPath?.let { POSTERS + it },
         backdropUrl = backdropPath?.let { BACKDROPS + it },
@@ -128,8 +161,32 @@ private class ResultDto(
             6 -> Availability.Blocked
             else -> Availability.Missing
         },
+        libraryId = mediaInfo?.jellyfinMediaId,
     )
 }
 
 @Serializable
-private class MediaInfoDto(val status: Int? = null)
+private class MediaInfoDto(val status: Int? = null, val jellyfinMediaId: String? = null)
+
+@Serializable
+private class PartsDto(val cast: List<ResultDto> = emptyList())
+
+@Serializable
+private class RatingsDto(@SerialName("rt") val tomatoes: TomatoesDto? = null, val imdb: ImdbDto? = null)
+
+@Serializable
+private class ImdbDto(@SerialName("criticsScore") val score: Double? = null)
+
+@Serializable
+private class TomatoesDto(val url: String? = null, val criticsScore: Int? = null, val audienceScore: Int? = null) {
+    fun toRatings(imdb: Double?) = Ratings(imdb, criticsScore, audienceScore, url)
+}
+
+@Serializable
+private class DetailsDto(@SerialName("createdBy") val creators: List<CrewDto> = emptyList(), val credits: CreditsDto = CreditsDto())
+
+@Serializable
+private class CreditsDto(val crew: List<CrewDto> = emptyList())
+
+@Serializable
+private class CrewDto(val name: String, val job: String? = null)

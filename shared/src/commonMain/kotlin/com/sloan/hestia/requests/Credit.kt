@@ -1,0 +1,24 @@
+package com.sloan.hestia.requests
+
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+
+private const val MOST = 12
+
+/** What the critics and the audience made of a title. IMDb's score is out of 10, the others are percentages. */
+data class Ratings(val imdb: Double? = null, val critics: Int? = null, val audience: Int? = null, val tomatoesUrl: String? = null)
+
+/** An actor's part in something, whether or not the library has it. */
+data class Credit(val wanted: Wanted, val role: String, val released: LocalDate, val popularity: Double)
+
+/** Returns the best known of these that came out within a year of [date], in order, without the movie [except] itself. */
+fun List<Credit>.around(date: LocalDate, except: Int?): List<Credit> {
+    val year = date.minus(1, DateTimeUnit.YEAR)..date.plus(1, DateTimeUnit.YEAR)
+    return filter { it.released in year && it.wanted.tmdbId != except }
+        .distinctBy { it.wanted.isSeries to it.wanted.tmdbId }
+        .sortedByDescending(Credit::popularity)
+        .take(MOST)
+        .sortedBy(Credit::released)
+}

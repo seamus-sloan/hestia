@@ -97,7 +97,7 @@ private fun actions(state: TheaterState, viewModel: TheaterViewModel, goTo: (Pag
     )
 }
 
-private val Shelf.page get() = Page.valueOf(name)
+internal val Shelf.page get() = Page.valueOf(name)
 
 /** Something to carry on with. Its picture plays it, and its name opens its details. */
 @Composable

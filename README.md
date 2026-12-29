@@ -4,6 +4,7 @@ Runs a home theater from a tablet or phone: the projector, the receiver, the lig
 
 - **Home:** carry on with what you were watching, or let it surprise you.
 - **Movies, Shows and Anime:** your Jellyfin libraries as a wall of posters, played on the projector.
+- **Cast and more:** who is in it and how old they were, scores from IMDb and Rotten Tomatoes, where it was filmed, and what else you have with the same people. While something plays, "Who's in this?" on Remote opens it.
 - **YouTube:** new videos from your subscriptions, and search.
 - **Seerr:** request what the library doesn't have yet.
 - **Remote:** the projector's remote. When something starts it opens by itself, with the film and its controls beside the pad.
