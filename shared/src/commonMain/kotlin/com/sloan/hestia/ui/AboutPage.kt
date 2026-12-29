@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +39,7 @@ import com.sloan.hestia.requests.Wanted
 import com.sloan.hestia.requests.around
 import com.sloan.hestia.requests.moviesToGet
 import com.sloan.hestia.requests.stop
+import com.sloan.hestia.scoreText
 import kotlin.time.Clock
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
@@ -57,19 +60,30 @@ private val Day = LocalDate.Format {
     year()
 }
 
-/** What the critics and the audience thought. Each score opens the page it comes from. */
+/**
+ * What the household gave it, when it has, and what the critics and the audience thought. Each of theirs opens the page
+ * it comes from, and [onOurs] changes [ours].
+ */
 @Composable
-internal fun Scores(ratings: Ratings, imdbId: String?, rest: Color = Hearth.Well) {
+internal fun Scores(ratings: Ratings, imdbId: String?, rest: Color = Hearth.Well, ours: Double? = null, onOurs: () -> Unit = {}) {
     val browser = LocalUriHandler.current
-    @Composable fun Score(from: String, score: String, url: String?) =
-        Pressable({ url?.let(browser::openUri) }, Modifier.height(48.dp), rest = rest, label = "Open $from") {
-            Row(Modifier.padding(horizontal = 18.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                Detail(from)
-                Label(score)
+    @Composable fun Pill(label: String, onClick: () -> Unit, content: @Composable () -> Unit) =
+        Pressable(onClick, Modifier.height(48.dp), rest = rest, label = label) {
+            Row(Modifier.padding(horizontal = 18.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { content() }
+        }
+    @Composable fun Score(from: String, score: String, url: String?) = Pill("Open $from", { url?.let(browser::openUri) }) {
+        Detail(from)
+        Label(score)
+    }
+    if (ratings == Ratings() && ours == null) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ours?.let {
+            Pill("Change our score", onOurs) {
+                Icon(Icons.StarFull, null, Modifier.size(18.dp), Hearth.Highlight)
+                Detail("Ours")
+                Label(scoreText(it))
             }
         }
-    if (ratings == Ratings()) return
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ratings.imdb?.let { Score("IMDb", it.toString(), imdbId?.let { "$IMDB/title/$it" }) }
         ratings.critics?.let { Score("Rotten Tomatoes", "$it%", ratings.tomatoesUrl) }
         ratings.audience?.let { Score("Audience", "$it%", ratings.tomatoesUrl) }

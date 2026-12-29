@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sloan.hestia.AboutViewModel
 import com.sloan.hestia.LocalState
-import com.sloan.hestia.RATERS
 import com.sloan.hestia.Stop
 import com.sloan.hestia.TheaterState
 import com.sloan.hestia.TheaterViewModel
@@ -235,7 +234,7 @@ internal fun TheaterScreen(
             }
             state.local.judging?.let { movie ->
                 BackHandler { viewModel.judge(null) }
-                VerdictSheet(movie.name, RATERS, state.local.verdicts[movie.verdictKey], { viewModel.keepVerdict(movie, it) }) { viewModel.judge(null) }
+                VerdictSheet(movie.name, state.local.verdicts[movie.verdictKey], { viewModel.keepVerdict(movie, it) }) { viewModel.judge(null) }
             }
             AnimatedVisibility(sleep, enter = fadeIn(tween(900)), exit = fadeOut()) {
                 Box(Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }) {

@@ -6,7 +6,7 @@ Runs a home theater from a tablet or phone: the projector, the receiver, the lig
 - **Movies, Shows and Anime:** your Jellyfin libraries as a wall of posters, played on the projector.
 - **Cast and more:** who is in it and how old they were, scores from IMDb and Rotten Tomatoes, where it was filmed, and what else you have with the same people. While something plays, "Who's in this?" on Remote opens it.
 - **Movie theater lights:** they fade out when a film starts and come back with the credits.
-- **Your scores:** after a movie, a countdown so everyone says theirs at once, and the average is kept.
+- **Your score:** after a movie, ten stars to give it, shown on its page from then on.
 - **YouTube:** new videos from your subscriptions, and search.
 - **Seerr:** look into and request what the library doesn't have yet.
 - **Remote:** the room's remote, with buttons for Jellyfin, YouTube and Crunchyroll. When something starts it opens by itself, with the film and its controls beside the pad, including captions and the sound track.

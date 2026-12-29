@@ -2,29 +2,27 @@ package com.sloan.hestia
 
 import com.sloan.hestia.gear.HomeAssistantClient
 import com.sloan.hestia.library.Title
-import kotlin.math.roundToInt
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.encodeToJsonElement
 
 private const val KEY = "hestia_ratings"
 
-/** What each person gave a movie out of ten, by their name. */
-typealias Verdict = Map<String, Double>
+/** Writes a score out of ten the short way, such as 7.5 or 8. */
+internal fun scoreText(score: Double) = score.toString().removeSuffix(".0")
 
-/** The average, with as many decimals as it needs up to two. */
-val Verdict.score: String get() = scoreText(values.average())
-
-internal fun scoreText(score: Double) = ((score * 100).roundToInt() / 100.0).toString().removeSuffix(".0")
-
-/** Names a movie for its verdict. TMDB's id outlives the file, which Jellyfin's id doesn't. */
+/** Names a movie for its score. TMDB's id outlives the file, which Jellyfin's id doesn't. */
 val Title.verdictKey get() = tmdbId?.let { "tmdb-$it" } ?: id
 
-/** The household's verdicts by [verdictKey]. Home Assistant keeps them, because every device talks to it. */
+/** The household's scores out of ten by [verdictKey]. Home Assistant keeps them, because every device talks to it. */
 class Verdicts(private val home: HomeAssistantClient) {
-    suspend fun all(): Map<String, Verdict> = home.load(KEY)?.let { Json.decodeFromJsonElement(it) } ?: emptyMap()
+    /** Returns every score. Whatever was kept that isn't a number is left out. */
+    suspend fun all(): Map<String, Double> = (home.load(KEY) as? JsonObject).orEmpty()
+        .mapNotNull { (key, kept) -> (kept as? JsonPrimitive)?.doubleOrNull?.let { key to it } }.toMap()
 
-    /** Adds or replaces one [verdict] and returns them all. */
-    suspend fun keep(key: String, verdict: Verdict): Map<String, Verdict> =
-        (all() + (key to verdict)).also { home.save(KEY, Json.encodeToJsonElement(it)) }
+    /** Adds or replaces one [score] and returns them all. */
+    suspend fun keep(key: String, score: Double): Map<String, Double> =
+        (all() + (key to score)).also { home.save(KEY, Json.encodeToJsonElement(it)) }
 }

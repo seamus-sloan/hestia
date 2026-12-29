@@ -1,14 +1,17 @@
 package com.sloan.hestia.ui
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
-import com.sloan.hestia.Verdict
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import io.kotest.matchers.shouldBe
 import org.junit.Rule
 import org.junit.Test
@@ -18,62 +21,56 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class VerdictSheetTest {
     @get:Rule val compose = createComposeRule()
-    private val saved = mutableListOf<Verdict>()
+    private val saved = mutableListOf<Double>()
 
-    private fun ask(before: Verdict? = null) = compose.setContent { VerdictSheet("Gifted", listOf("Ana", "Ben"), before, { saved += it }) {} }
+    private fun ask(before: Double? = null) = compose.setContent { VerdictSheet("Gifted", before, { saved += it }) {} }
 
-    private fun countDown() {
-        compose.onNodeWithText("3, 2, 1").performClick()
-        compose.mainClock.advanceTimeBy(3_100)
-    }
+    private val stars get() = compose.onNodeWithContentDescription("Stars")
 
-    private fun give(who: String, halves: Float) =
-        compose.onNodeWithContentDescription("$who's score").performSemanticsAction(SemanticsActions.SetProgress) { it(halves) }
+    private fun save() = compose.onNodeWithText("Save").performClick()
 
     @Test
-    fun `counts down before it asks for the scores`() {
+    fun `gives half a star on a tap on the left half of one`() {
         ask()
-        compose.mainClock.autoAdvance = false
-        compose.onNodeWithText("3, 2, 1").performClick()
-        listOf("3", "2", "1").forEach {
-            compose.mainClock.advanceTimeByFrame()
-            compose.onNodeWithText(it).assertExists()
-            compose.mainClock.advanceTimeBy(1_000)
-        }
-        compose.mainClock.advanceTimeByFrame()
-        compose.onNodeWithContentDescription("Ana's score").assertExists()
+        stars.performTouchInput { click(Offset(width * 0.72f, centerY)) }
+        save()
+        compose.runOnIdle { saved shouldBe listOf(7.5) }
     }
 
     @Test
-    fun `saves what each person gave`() {
+    fun `gives a whole star on a tap on the right half of one`() {
         ask()
-        countDown()
-        give("Ana", 17f)
-        give("Ben", 16f)
-        compose.onNodeWithText("8.25").assertExists()
-        compose.onNodeWithText("Save").performClick()
-        compose.runOnIdle { saved shouldBe listOf(mapOf("Ana" to 8.5, "Ben" to 8.0)) }
+        stars.performTouchInput { click(Offset(width * 0.78f, centerY)) }
+        save()
+        compose.runOnIdle { saved shouldBe listOf(8.0) }
     }
 
     @Test
-    fun `leaves out who gave nothing`() {
+    fun `follows a finger across the stars`() {
         ask()
-        countDown()
-        give("Ben", 14f)
-        compose.onNodeWithText("Save").performClick()
-        compose.runOnIdle { saved shouldBe listOf(mapOf("Ben" to 7.0)) }
+        stars.performTouchInput { swipe(Offset(width * 0.1f, centerY), Offset(width * 0.33f, centerY), 300) }
+        save()
+        compose.runOnIdle { saved shouldBe listOf(3.5) }
     }
 
     @Test
-    fun `has nothing to save before anyone gives a score`() {
+    fun `takes a score without a finger`() {
         ask()
-        countDown()
+        stars.performSemanticsAction(SemanticsActions.SetProgress) { it(9.5f) }
+        save()
+        compose.runOnIdle { saved shouldBe listOf(9.5) }
+    }
+
+    @Test
+    fun `has nothing to save before any star is given`() {
+        ask()
         compose.onAllNodesWithText("Save").assertCountEquals(0)
     }
 
     @Test
-    fun `skips the countdown when changing an earlier verdict`() {
-        ask(before = mapOf("Ana" to 6.0))
-        compose.onNodeWithContentDescription("Ana's score").assertExists()
+    fun `starts from the score it had`() {
+        ask(before = 6.0)
+        save()
+        compose.runOnIdle { saved shouldBe listOf(6.0) }
     }
 }

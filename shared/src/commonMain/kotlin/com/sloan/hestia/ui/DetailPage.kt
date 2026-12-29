@@ -34,22 +34,20 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sloan.hestia.AboutState
-import com.sloan.hestia.RATERS
 import com.sloan.hestia.Stop
 import com.sloan.hestia.TheaterViewModel
-import com.sloan.hestia.Verdict
 import com.sloan.hestia.library.Episode
 import com.sloan.hestia.library.Title
 import com.sloan.hestia.library.next
+import com.sloan.hestia.requests.Ratings
 import com.sloan.hestia.requests.Wanted
-import com.sloan.hestia.score
 import kotlin.time.Duration
 
-/** One movie: its picture, its story, the household's [verdict], who is in it, and more like it from the [library]. */
+/** One movie: its picture, its story, the household's [score], who is in it, and more like it from the [library]. */
 @Composable
 internal fun MoviePage(
     movie: Title,
-    verdict: Verdict?,
+    score: Double?,
     library: List<Title>,
     viewModel: TheaterViewModel,
     about: AboutState,
@@ -66,9 +64,9 @@ internal fun MoviePage(
         actions = {
             PillButton(if (movie.resumeAt.isPositive()) "Resume" else "Play", { viewModel.play(movie) }, Icons.Play)
             movie.trailer?.let { PillButton("Trailer", { viewModel.playTrailer(movie.name, it) }, lit = false) }
-            if (RATERS.isNotEmpty()) PillButton(verdict?.let { "Rated ${it.score}" } ?: "Rate", { viewModel.judge(movie) }, Icons.Star, lit = false)
+            if (score == null) PillButton("Rate", { viewModel.judge(movie) }, Icons.Star, lit = false)
         },
-        praise = { Praise(stop, about) },
+        praise = { Praise(stop, about, score) { viewModel.judge(movie) } },
     ) { AboutTitle(stop, about, onOpen) { Similar(stop, about, library, viewModel::posterUrl, onOpen) } }
 }
 
@@ -101,11 +99,11 @@ internal fun RequestPage(
     ) { AboutTitle(stop, about, onOpen) { Strip("More like this", about.alike[stop].orEmpty()) { WantedTile(it, onWanted = onWanted) } } }
 }
 
-/** Who made it, how it was received, and its tagline. */
+/** Who made it, how it was received, by the household too when it gave a score of its [own], and its tagline. */
 @Composable
-private fun Praise(stop: Stop, about: AboutState) {
+private fun Praise(stop: Stop, about: AboutState, own: Double? = null, onOwn: () -> Unit = {}) {
     Makers(stop, about)
-    about.ratings[stop]?.let { Scores(it, about.titles[stop]?.imdbId) }
+    Scores(about.ratings[stop] ?: Ratings(), about.titles[stop]?.imdbId, ours = own, onOurs = onOwn)
     about.titles[stop]?.tagline?.let { Label(it, maxLines = 2) }
 }
 

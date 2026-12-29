@@ -11,8 +11,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
-
-private val gifted = mapOf("Ana" to 8.5, "Ben" to 8.0)
+import kotlinx.serialization.json.Json
 
 class VerdictsTest : DescribeSpec({
     describe("Verdicts") {
@@ -28,39 +27,40 @@ class VerdictsTest : DescribeSpec({
             servers.close()
         }
 
-        suspend fun device(): Verdicts {
+        suspend fun home(): HomeAssistantClient {
             val home = HomeAssistantClient(theaterHttp(), servers.homeAssistant, "good-token").also { it.start(scope) }
             withTimeout(5.seconds) { home.link.first { it == Link.Connected } }
-            return Verdicts(home)
+            return home
         }
 
         it("starts with none") {
-            device().all() shouldBe emptyMap()
+            Verdicts(home()).all() shouldBe emptyMap()
         }
 
         it("shows another device what was kept") {
-            device().keep("tmdb-1", gifted)
-            device().all() shouldBe mapOf("tmdb-1" to gifted)
+            Verdicts(home()).keep("tmdb-1", 7.5)
+            Verdicts(home()).all() shouldBe mapOf("tmdb-1" to 7.5)
         }
 
-        it("keeps the other movies when one is judged again") {
-            val verdicts = device()
-            verdicts.keep("tmdb-1", gifted)
-            verdicts.keep("tmdb-2", mapOf("Ana" to 3.0))
-            verdicts.keep("tmdb-2", mapOf("Ana" to 4.0))
-            verdicts.all() shouldBe mapOf("tmdb-1" to gifted, "tmdb-2" to mapOf("Ana" to 4.0))
+        it("keeps the other movies when one is scored again") {
+            val verdicts = Verdicts(home())
+            verdicts.keep("tmdb-1", 7.5)
+            verdicts.keep("tmdb-2", 3.0)
+            verdicts.keep("tmdb-2", 4.0)
+            verdicts.all() shouldBe mapOf("tmdb-1" to 7.5, "tmdb-2" to 4.0)
+        }
+
+        it("leaves out what is not a score") {
+            val home = home()
+            home.save("hestia_ratings", Json.parseToJsonElement("""{"tmdb-1":{"Ana":8},"tmdb-2":9}"""))
+            Verdicts(home).all() shouldBe mapOf("tmdb-2" to 9.0)
         }
     }
 
-    describe("score") {
-        listOf(
-            gifted to "8.25",
-            mapOf("Ana" to 8.0, "Ben" to 9.0) to "8.5",
-            mapOf("Ana" to 7.0) to "7",
-            mapOf("Ana" to 7.0, "Ben" to 7.0, "Cy" to 8.0) to "7.33",
-        ).forEach { (verdict, expected) ->
-            it("averages ${verdict.values.joinToString(" ")} to $expected") {
-                verdict.score shouldBe expected
+    describe("scoreText") {
+        listOf(7.5 to "7.5", 8.0 to "8", 10.0 to "10").forEach { (score, text) ->
+            it("writes $score as $text") {
+                scoreText(score) shouldBe text
             }
         }
     }

@@ -104,9 +104,9 @@ data class LocalState(
     /** The bedroom TV's picture mode, which Home Assistant doesn't know. */
     val picture: PictureMode? = null,
     val switch: Switch? = null,
-    /** What the household gave its movies, by [verdictKey]. */
-    val verdicts: Map<String, Verdict> = emptyMap(),
-    /** The movie to give scores to now. */
+    /** What the household gave its movies out of ten, by [verdictKey]. */
+    val verdicts: Map<String, Double> = emptyMap(),
+    /** The movie to give a score to now. */
     val judging: Title? = null,
     val busyWith: String? = null,
     val problem: String? = null,
@@ -207,24 +207,24 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
         local.update { it.copy(episodes = it.episodes + (seriesId to episodes)) }
     }
 
-    /** Asks what everyone gives [movie], or stops asking when it is null. */
+    /** Asks for the score of [movie], or stops asking when it is null. */
     fun judge(movie: Title?) = local.update { it.copy(judging = movie) }
 
-    fun keepVerdict(movie: Title, verdict: Verdict) {
+    fun keepVerdict(movie: Title, score: Double) {
         viewModelScope.launch {
             attempt {
-                val all = services.verdicts.keep(movie.verdictKey, verdict)
+                val all = services.verdicts.keep(movie.verdictKey, score)
                 local.update { it.copy(verdicts = all, judging = null) }
             }
         }
     }
 
-    /** Asks for scores when [film] was a movie watched to its end that has none yet. */
+    /** Asks for a score when [film] was a movie watched to its end that has none yet. */
     private fun askAbout(film: NowPlaying) {
         val now = local.value
         val movie = now.shelves.values.flatten().find { it.id == film.itemId && !it.isSeries } ?: return
         val watched = film.position >= (now.creditsAt ?: (film.length * WATCHED_PART))
-        if (watched && RATERS.isNotEmpty() && movie.verdictKey !in now.verdicts) judge(movie)
+        if (watched && movie.verdictKey !in now.verdicts) judge(movie)
     }
 
     /** Marks a movie, a series or an episode as [watched] for this user, or as not. */
