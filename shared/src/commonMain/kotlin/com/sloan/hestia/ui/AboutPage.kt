@@ -105,7 +105,9 @@ internal fun Similar(stop: Stop, about: AboutState, library: List<Title>, poster
 @Composable
 private fun Cast(name: String, title: About, about: AboutState, onOpen: (Stop) -> Unit) = Strip(name, title.cast) { member ->
     val age = member.age ?: title.released?.let { about.actors[member.stop]?.born?.ageOn(it) }
-    Tile(member.name, member.photoUrl, listOfNotNull(member.role.ifEmpty { null }, age?.let { "$it at release" })) { onOpen(member.stop) }
+    Tile(member.name, listOfNotNull(member.role.ifEmpty { null }, age?.let { "$it at release" })) {
+        Poster(member.name, member.photoUrl, it) { onOpen(member.stop) }
+    }
 }
 
 @Composable
@@ -135,22 +137,25 @@ internal fun <T> Strip(name: String, things: List<T>, tile: @Composable (T) -> U
     }
 }
 
+/** A [poster] over a name and its [details]. */
 @Composable
-private fun Tile(name: String, url: String?, details: List<String>, badge: String? = null, onClick: () -> Unit) =
+private fun Tile(name: String, details: List<String>, poster: @Composable (Modifier) -> Unit) =
     Column(Modifier.width(116.dp), Arrangement.spacedBy(2.dp)) {
-        Poster(name, url, Modifier.padding(bottom = 6.dp), badge, onClick)
+        poster(Modifier.padding(bottom = 6.dp))
         Label(name, size = 15.sp, maxLines = 2)
         details.forEach { Detail(it, size = 14.sp, maxLines = 2) }
     }
 
 @Composable
 private fun TitleTile(title: Title, posterUrl: (String) -> String, onOpen: (Stop) -> Unit) =
-    Tile(title.name, posterUrl(title.id), listOfNotNull(title.year?.toString())) { onOpen(Stop.Title(title.id)) }
+    Tile(title.name, listOfNotNull(title.year?.toString())) { TitlePoster(title, posterUrl(title.id), it) { onOpen(Stop.Title(title.id)) } }
 
 /** A title that the library may not have, and the [role] someone has in it. */
 @Composable
 internal fun WantedTile(wanted: Wanted, role: String = "", onWanted: (Wanted) -> Unit) =
-    Tile(wanted.name, wanted.posterUrl, listOfNotNull(wanted.year?.toString(), role.ifEmpty { null }), wanted.availability.label) { onWanted(wanted) }
+    Tile(wanted.name, listOfNotNull(wanted.year?.toString(), role.ifEmpty { null })) {
+        Poster(wanted.name, wanted.posterUrl, it, wanted.availability.label) { onWanted(wanted) }
+    }
 
 /**
  * One person: who they are, what else the library has them in, what they were doing around the time of the title at

@@ -1,7 +1,7 @@
 package com.sloan.hestia.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -155,7 +155,9 @@ internal fun SeriesPage(
             }
             else if (episodes == null) item { Label("Loading episodes", Modifier.padding(16.dp)) }
             else {
-                items(episodes.filter { it.season == season }, key = Episode::id) { EpisodeRow(it) { viewModel.play(series, it) } }
+                items(episodes.filter { it.season == season }, key = Episode::id) { episode ->
+                    HoldToMark(episode.id, episode.watched) { onHold -> EpisodeRow(episode, onHold) { viewModel.play(series, episode) } }
+                }
             }
         }
     }
@@ -226,12 +228,12 @@ private fun Seasons(seasons: List<Int>, current: Int?, showsAbout: Boolean, onAb
 }
 
 @Composable
-private fun EpisodeRow(episode: Episode, onClick: () -> Unit) = Row(
+private fun EpisodeRow(episode: Episode, onHold: () -> Unit, onClick: () -> Unit) = Row(
     Modifier
         .fillMaxWidth()
         .clip(RoundedCornerShape(20.dp))
         .background(Hearth.Well)
-        .clickable(role = Role.Button, onClickLabel = "Play", onClick = onClick)
+        .combinedClickable(role = Role.Button, onClickLabel = "Play", onLongClickLabel = "More", onLongClick = onHold, onClick = onClick)
         .padding(horizontal = 18.dp, vertical = 12.dp),
     Arrangement.spacedBy(12.dp),
     Alignment.CenterVertically,

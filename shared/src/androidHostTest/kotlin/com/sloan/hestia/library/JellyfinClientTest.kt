@@ -313,6 +313,19 @@ class JellyfinClientTest : DescribeSpec({
         }
     }
 
+    describe("setWatched") {
+        listOf(true to "POST", false to "DELETE").forEach { (watched, method) ->
+            it("sends $method when watched is $watched") {
+                answer("{}")
+                jellyfin.setWatched("m1", watched)
+
+                val request = server.takeRequest()
+                request.method shouldBe method
+                request.url.encodedPath shouldBe "/UserPlayedItems/m1"
+            }
+        }
+    }
+
     describe("playSoundtrack") {
         it("asks the projector for the track") {
             answer("")

@@ -189,7 +189,7 @@ internal fun TheaterScreen(
             }
         },
     ) {
-        CompositionLocalProvider(LocalSpace provides spaceFor(maxHeight)) {
+        CompositionLocalProvider(LocalSpace provides spaceFor(maxHeight), LocalMarkWatched provides viewModel::setWatched) {
             val sleep = remember { MutableTransitionState(false) }.apply { targetState = asleep }
             val hidden = sleep.isIdle && sleep.currentState
             Box(Modifier.fillMaxSize().drawWithContent { if (!hidden) drawContent() }) {

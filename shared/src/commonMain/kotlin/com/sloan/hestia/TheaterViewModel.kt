@@ -181,10 +181,21 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
     }
 
     fun loadEpisodes(series: Title) {
+        viewModelScope.launch { attempt { refreshEpisodes(series.id) } }
+    }
+
+    private suspend fun refreshEpisodes(seriesId: String) {
+        val episodes = services.jellyfin.episodes(seriesId)
+        local.update { it.copy(episodes = it.episodes + (seriesId to episodes)) }
+    }
+
+    /** Marks a movie, a series or an episode as [watched] for this user, or as not. */
+    fun setWatched(id: String, watched: Boolean) {
         viewModelScope.launch {
             attempt {
-                val episodes = services.jellyfin.episodes(series.id)
-                local.update { it.copy(episodes = it.episodes + (series.id to episodes)) }
+                services.jellyfin.setWatched(id, watched)
+                libraryChanges.update { it + 1 }
+                local.value.episodes.filter { (series, episodes) -> series == id || episodes.any { it.id == id } }.keys.forEach { refreshEpisodes(it) }
             }
         }
     }

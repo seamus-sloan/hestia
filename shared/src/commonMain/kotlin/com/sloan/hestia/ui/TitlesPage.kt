@@ -79,7 +79,7 @@ internal fun TitlesPage(shelf: Shelf, titles: List<Title>?, posterUrl: (String) 
                 if (found.isEmpty()) Message("Nothing matches. Try fewer letters or another genre.")
                 else Row(Modifier.weight(1f)) {
                     PosterWall(Modifier.weight(1f), wall) {
-                        items(found, key = Title::id) { Poster(it.name, posterUrl(it.id)) { onOpen(it) } }
+                        items(found, key = Title::id) { TitlePoster(it, posterUrl(it.id)) { onOpen(it) } }
                     }
                     if (order == Order.AToZ && LocalSpace.current != Space.Sideways) {
                         LetterStrip(found.mapTo(mutableSetOf(), Title::letter)) { letter ->

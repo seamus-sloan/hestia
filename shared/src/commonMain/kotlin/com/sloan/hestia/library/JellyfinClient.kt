@@ -133,6 +133,10 @@ class JellyfinClient(
         )
     }
 
+    /** Marks a movie, an episode, or every episode of a series as [watched]. Either way it loses its place. */
+    suspend fun setWatched(itemId: String, watched: Boolean) =
+        post(method = if (watched) HttpMethod.Post else HttpMethod.Delete) { appendPathSegments("UserPlayedItems", itemId) }
+
     /** Returns the episode that follows the one playing, or null when there is none. */
     suspend fun episodeAfter(playing: NowPlaying): Episode? {
         if (playing.artId == playing.itemId) return null
@@ -250,9 +254,9 @@ class JellyfinClient(
         signIn()
     }.bodyAsText()
 
-    private suspend fun post(body: JsonObject? = null, address: URLBuilder.() -> Unit) {
+    private suspend fun post(body: JsonObject? = null, method: HttpMethod = HttpMethod.Post, address: URLBuilder.() -> Unit) {
         http.send(server) {
-            method = HttpMethod.Post
+            this.method = method
             url.address()
             signIn()
             body?.let(::json)

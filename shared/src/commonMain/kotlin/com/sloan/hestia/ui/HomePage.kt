@@ -2,6 +2,7 @@ package com.sloan.hestia.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,10 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,7 +72,7 @@ internal fun HomePage(state: TheaterState, viewModel: TheaterViewModel, goTo: (P
             Heading("New in your library", 22.sp)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(space.gap)) {
                 items(arrivals, key = { (_, title) -> title.id }) { (shelf, title) ->
-                    Poster(title.name, viewModel.posterUrl(title.id), Modifier.width(130.dp)) { goTo(shelf.page, title.id) }
+                    TitlePoster(title, viewModel.posterUrl(title.id), Modifier.width(130.dp)) { goTo(shelf.page, title.id) }
                 }
             }
         }
@@ -106,12 +103,20 @@ private fun UpNextCard(item: UpNext, artUrl: String, onPlay: () -> Unit, onDetai
     Column(Modifier.width(width), Arrangement.spacedBy(8.dp)) {
         val shape = RoundedCornerShape(20.dp)
         val play = "${if (item.left == null) "Play" else "Resume"} ${item.name}"
-        Art(artUrl, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(shape).clickable(role = Role.Button, onClick = onPlay), shape, play) {
-            Box(Modifier.align(Alignment.BottomStart).padding(14.dp).size(44.dp).clip(CircleShape).background(Hearth.SolidWell), Alignment.Center) {
-                Glyph(Icons.Play, null, 20.dp)
-            }
-            if (item.progress > 0) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(6.dp).background(Hearth.SolidWell)) {
-                Box(Modifier.fillMaxWidth(item.progress.coerceIn(0f, 1f)).fillMaxHeight().background(Hearth.Highlight))
+        HoldToMark(item.itemId, watched = false) { onHold ->
+            Art(
+                artUrl,
+                Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(shape)
+                    .combinedClickable(role = Role.Button, onLongClickLabel = "More", onLongClick = onHold, onClick = onPlay),
+                shape,
+                play,
+            ) {
+                Box(Modifier.align(Alignment.BottomStart).padding(14.dp).size(44.dp).clip(CircleShape).background(Hearth.SolidWell), Alignment.Center) {
+                    Glyph(Icons.Play, null, 20.dp)
+                }
+                if (item.progress > 0) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(6.dp).background(Hearth.SolidWell)) {
+                    Box(Modifier.fillMaxWidth(item.progress.coerceIn(0f, 1f)).fillMaxHeight().background(Hearth.Highlight))
+                }
             }
         }
         Row {
@@ -122,21 +127,22 @@ private fun UpNextCard(item: UpNext, artUrl: String, onPlay: () -> Unit, onDetai
                 Label(item.name, size = 18.sp)
                 Detail(listOfNotNull(item.left?.let { "${runtime(it)} left" } ?: "Next up", item.detail).joinToString(", "))
             }
-            RemoveMenu(item.name, onRemove)
+            UpNextMenu(item, onRemove)
         }
     }
 }
 
 @Composable
-private fun RemoveMenu(name: String, onRemove: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(Icons.More, "More for $name", { open = true }, Modifier.size(48.dp))
-        Menu(open, { open = false }) {
-            MenuChoice("Remove from this list", selected = false) {
-                open = false
-                onRemove()
-            }
+private fun UpNextMenu(item: UpNext, onRemove: () -> Unit) {
+    val mark = LocalMarkWatched.current
+    MenuButton({ open -> IconButton(Icons.More, "More for ${item.name}", open, Modifier.size(48.dp)) }) { close ->
+        MenuChoice(if (item.detail == null) "Mark as watched" else "Mark this episode as watched", selected = false) {
+            close()
+            mark(item.itemId, true)
+        }
+        MenuChoice("Remove from this list", selected = false) {
+            close()
+            onRemove()
         }
     }
 }
