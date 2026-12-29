@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.aspectRatio
@@ -33,18 +34,22 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sloan.hestia.AboutState
+import com.sloan.hestia.RATERS
 import com.sloan.hestia.Stop
 import com.sloan.hestia.TheaterViewModel
+import com.sloan.hestia.Verdict
 import com.sloan.hestia.library.Episode
 import com.sloan.hestia.library.Title
 import com.sloan.hestia.library.next
 import com.sloan.hestia.requests.Wanted
+import com.sloan.hestia.score
 import kotlin.time.Duration
 
-/** One movie: its picture, its story, who is in it, and more like it from the [library]. */
+/** One movie: its picture, its story, the household's [verdict], who is in it, and more like it from the [library]. */
 @Composable
 internal fun MoviePage(
     movie: Title,
+    verdict: Verdict?,
     library: List<Title>,
     viewModel: TheaterViewModel,
     about: AboutState,
@@ -61,6 +66,7 @@ internal fun MoviePage(
         actions = {
             PillButton(if (movie.resumeAt.isPositive()) "Resume" else "Play", { viewModel.play(movie) }, Icons.Play)
             movie.trailer?.let { PillButton("Trailer", { viewModel.playTrailer(movie.name, it) }, lit = false) }
+            if (RATERS.isNotEmpty()) PillButton(verdict?.let { "Rated ${it.score}" } ?: "Rate", { viewModel.judge(movie) }, Icons.Star, lit = false)
         },
         praise = { Praise(stop, about) },
     ) { AboutTitle(stop, about, onOpen) { Similar(stop, about, library, viewModel::posterUrl, onOpen) } }
@@ -199,7 +205,7 @@ private fun Words(name: String, facts: String, overview: String, storyLines: Int
     Detail(facts, size = 17.sp, maxLines = 2)
     if (roomy) praise()
     if (overview.isNotEmpty()) StoryText(overview, maxLines = storyLines)
-    Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) { actions() }
+    FlowRow(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp)) { actions() }
     if (!roomy) praise()
 }
 

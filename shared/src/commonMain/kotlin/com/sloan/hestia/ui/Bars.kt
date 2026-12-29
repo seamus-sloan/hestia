@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,8 +19,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
@@ -42,6 +45,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -233,6 +237,9 @@ internal fun MenuChoice(label: String, selected: Boolean, onClick: () -> Unit) =
             color = if (selected) Hearth.Highlight else Hearth.Cream,
             fontSize = 18.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            lineHeight = 22.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     },
     onClick = onClick,
@@ -328,23 +335,31 @@ internal fun Status(state: TheaterState, onDismiss: () -> Unit, signIn: SignInAg
     )
 }
 
-/** Asks whether to end what's [playing] for something else, or to turn off when [to] is null, so a stray tap can't. Tapping anywhere else keeps it. */
+/** A question over everything else. Tapping anywhere beside it runs [onDismiss]. */
 @Composable
-internal fun SwitchQuestion(playing: String, to: String?, answer: (Boolean) -> Unit) = Box(
-    Modifier.fillMaxSize().background(Hearth.SolidWell.copy(alpha = 0.7f)).clickable(null, null, onClickLabel = "Keep watching") { answer(false) },
-    Alignment.Center,
-) {
+internal fun Sheet(dismissLabel: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Box(Modifier.fillMaxSize(), Alignment.Center) {
+    Box(Modifier.matchParentSize().background(Hearth.SolidWell.copy(alpha = 0.7f)).clickable(null, null, onClickLabel = dismissLabel, onClick = onDismiss))
     Column(
         Modifier.padding(24.dp).widthIn(max = 460.dp).clip(RoundedCornerShape(30.dp)).background(Hearth.Raised)
-            .pointerInput(Unit) { detectTapGestures {} }.padding(24.dp),
+            .pointerInput(Unit) { detectTapGestures {} }.verticalScroll(rememberScrollState()).padding(24.dp),
         Arrangement.spacedBy(8.dp),
-    ) {
-        Heading(if (to == null) "Turn it off?" else "Switch to $to?", 26.sp, maxLines = 3)
-        Detail("$playing will stop", maxLines = 2)
-        FlowRow(Modifier.padding(top = 12.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp)) {
-            PillButton(if (to == null) "Turn off" else "Switch", { answer(true) })
-            PillButton("Keep watching", { answer(false) }, lit = false)
-        }
+        content = content,
+    )
+}
+
+/** What a [Sheet] can be answered with. */
+@Composable
+internal fun Answers(buttons: @Composable () -> Unit) =
+    FlowRow(Modifier.padding(top = 12.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp)) { buttons() }
+
+/** Asks whether to end what's [playing] for something else, or to turn off when [to] is null, so a stray tap can't. */
+@Composable
+internal fun SwitchQuestion(playing: String, to: String?, answer: (Boolean) -> Unit) = Sheet("Keep watching", { answer(false) }) {
+    Heading(if (to == null) "Turn it off?" else "Switch to $to?", 26.sp, maxLines = 3)
+    Detail("$playing will stop", maxLines = 2)
+    Answers {
+        PillButton(if (to == null) "Turn off" else "Switch", { answer(true) })
+        PillButton("Keep watching", { answer(false) }, lit = false)
     }
 }
 

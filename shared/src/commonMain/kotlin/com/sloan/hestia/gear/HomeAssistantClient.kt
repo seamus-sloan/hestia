@@ -30,6 +30,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
@@ -104,13 +105,30 @@ class HomeAssistantClient(
 
     override suspend fun call(call: ServiceCall) {
         if (changesNothing(call)) return
-        val answer = CompletableDeferred<JsonObject>()
-        val id = send("call_service", answer) {
+        ask("call_service") {
             put("domain", call.domain)
             put("service", call.service)
             call.entityId?.let { putJsonObject("target") { put("entity_id", it) } }
             putJsonObject("service_data") { call.data.forEach { (name, value) -> put(name, value.toJson()) } }
         }
+    }
+
+    /** Returns what any device has saved under [key], or null when there is nothing. */
+    suspend fun load(key: String): JsonElement? =
+        ask("frontend/get_system_data") { put("key", key) }?.jsonObject?.get("value").takeIf { it != JsonNull }
+
+    /** Saves [value] under [key] for every device. */
+    suspend fun save(key: String, value: JsonElement) {
+        ask("frontend/set_system_data") {
+            put("key", key)
+            put("value", value)
+        }
+    }
+
+    /** Sends a message of [type] and returns its result, or throws [GearException]. */
+    private suspend fun ask(type: String, body: JsonObjectBuilder.() -> Unit): JsonElement? {
+        val answer = CompletableDeferred<JsonObject>()
+        val id = send(type, answer, body)
         try {
             val result = withTimeoutOrNull(CALL_TIMEOUT) { answer.await() }
                 ?: throw GearException("Home Assistant took too long to answer")
@@ -118,6 +136,7 @@ class HomeAssistantClient(
                 val reason = result["error"]?.jsonObject?.get("message")?.jsonPrimitive?.contentOrNull
                 throw GearException(reason ?: "Home Assistant refused the request")
             }
+            return result["result"]
         } finally {
             withContext(NonCancellable) { lock.withLock { waiting.remove(id) } }
         }

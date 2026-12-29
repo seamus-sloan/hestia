@@ -18,6 +18,7 @@ data class Title(
     /** Address of a trailer on the web, usually YouTube. */
     val trailer: String? = null,
     val genres: List<String> = emptyList(),
+    val tmdbId: String? = null,
 )
 
 data class Episode(

@@ -1,7 +1,9 @@
 package com.sloan.hestia.gear
 
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -15,6 +17,7 @@ import okhttp3.WebSocketListener
  */
 internal class FakeHomeAssistant(private val receiverState: String, private val others: String = "") : WebSocketListener() {
     val calls = CopyOnWriteArrayList<JsonObject>()
+    private val kept = ConcurrentHashMap<JsonElement, JsonElement>()
     lateinit var socket: WebSocket
 
     override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -44,6 +47,12 @@ internal class FakeHomeAssistant(private val receiverState: String, private val 
                     if (service != "turn_off") """{"id":$id,"type":"result","success":true,"result":null}"""
                     else """{"id":$id,"type":"result","success":false,"error":{"message":"projector_asleep"}}""",
                 )
+            }
+            "frontend/get_system_data" ->
+                webSocket.send("""{"id":$id,"type":"result","success":true,"result":{"value":${kept[message["key"]] ?: "null"}}}""")
+            "frontend/set_system_data" -> {
+                kept[message.getValue("key")] = message.getValue("value")
+                webSocket.send("""{"id":$id,"type":"result","success":true,"result":null}""")
             }
             else -> webSocket.send("""{"id":$id,"type":"result","success":true,"result":null}""")
         }

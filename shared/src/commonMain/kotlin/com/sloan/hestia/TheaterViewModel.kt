@@ -56,6 +56,9 @@ private val PICTURE_CHECK_INTERVAL = 10.seconds
 private val LIBRARY_RETRY_INTERVAL = 10.seconds
 private val LIBRARY_REFRESH_INTERVAL = 10.minutes
 
+/** How much of a movie counts as all of it when nobody knows where its credits start. */
+private const val WATCHED_PART = 0.9
+
 /** Everything a room's screen shows. */
 data class TheaterState(
     val link: Link = Link.Connecting,
@@ -101,6 +104,10 @@ data class LocalState(
     /** The bedroom TV's picture mode, which Home Assistant doesn't know. */
     val picture: PictureMode? = null,
     val switch: Switch? = null,
+    /** What the household gave its movies, by [verdictKey]. */
+    val verdicts: Map<String, Verdict> = emptyMap(),
+    /** The movie to give scores to now. */
+    val judging: Title? = null,
     val busyWith: String? = null,
     val problem: String? = null,
     /** Jellyfin no longer takes this device's sign-in. */
@@ -131,6 +138,11 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
         keepFresh {
             val upNext = services.jellyfin.upNext()
             local.update { it.copy(upNext = upNext) }
+        }
+        viewModelScope.launch {
+            services.home.link.collect { link ->
+                if (link == Link.Connected) attempt { services.verdicts.all().let { all -> local.update { it.copy(verdicts = all) } } }
+            }
         }
         viewModelScope.launch { followPlayer() }
         viewModelScope.launch { followEpisode() }
@@ -193,6 +205,26 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
     private suspend fun refreshEpisodes(seriesId: String) {
         val episodes = services.jellyfin.episodes(seriesId)
         local.update { it.copy(episodes = it.episodes + (seriesId to episodes)) }
+    }
+
+    /** Asks what everyone gives [movie], or stops asking when it is null. */
+    fun judge(movie: Title?) = local.update { it.copy(judging = movie) }
+
+    fun keepVerdict(movie: Title, verdict: Verdict) {
+        viewModelScope.launch {
+            attempt {
+                val all = services.verdicts.keep(movie.verdictKey, verdict)
+                local.update { it.copy(verdicts = all, judging = null) }
+            }
+        }
+    }
+
+    /** Asks for scores when [film] was a movie watched to its end that has none yet. */
+    private fun askAbout(film: NowPlaying) {
+        val now = local.value
+        val movie = now.shelves.values.flatten().find { it.id == film.itemId && !it.isSeries } ?: return
+        val watched = film.position >= (now.creditsAt ?: (film.length * WATCHED_PART))
+        if (watched && RATERS.isNotEmpty() && movie.verdictKey !in now.verdicts) judge(movie)
     }
 
     /** Marks a movie, a series or an episode as [watched] for this user, or as not. */
@@ -329,6 +361,7 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
 
     /** Does what a movie theater does when a film starts or ends. */
     private fun follow(cue: Cue?) {
+        if (cue is Cue.End) askAbout(cue.film)
         if (cue == null || services.tv != Tv.Theater) return
         viewModelScope.launch {
             attempt {

@@ -16,6 +16,9 @@ const val HOME_ASSISTANT = Env.HOME_ASSISTANT_URL
 const val JELLYFIN = Env.JELLYFIN_URL
 const val SEERR = Env.SEERR_URL
 
+/** Who scores a movie after watching it. */
+internal val RATERS = Env.RATERS.split(',').map(String::trim).filter(String::isNotEmpty)
+
 /** The address outside the home of each server that has one, by its address at home. */
 internal val EXTERNAL = mapOf(
     HOME_ASSISTANT to Env.HOME_ASSISTANT_EXTERNAL_URL,
@@ -49,6 +52,7 @@ class CredentialStore(private val read: () -> String?, private val write: (Strin
 class Services(http: HttpClient, homeAssistantToken: String, jellyfinToken: String, val tv: Tv = Tv.Theater) {
     val home = HomeAssistantClient(http, HOME_ASSISTANT, homeAssistantToken)
     val jellyfin = JellyfinClient(http, JELLYFIN, jellyfinToken, tv.jellyfinName, controllable = tv != Tv.LivingRoom)
+    val verdicts = Verdicts(home)
     val picture = if (tv == Tv.Bedroom && Env.BEDROOM_TV_TOKEN.isNotEmpty()) {
         TvPicture(uncheckedHttp(), "${Env.BEDROOM_TV_URL.replaceFirst("http:", "https:")}:1516", Env.BEDROOM_TV_TOKEN)
     } else null

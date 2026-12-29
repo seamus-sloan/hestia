@@ -13,6 +13,7 @@ import com.sloan.hestia.LocalState
 import com.sloan.hestia.Stop
 import com.sloan.hestia.TheaterViewModel
 import com.sloan.hestia.requests.Wanted
+import com.sloan.hestia.verdictKey
 
 /** The page at the end of a [trail] of taps, about a title or a person. */
 @Composable
@@ -35,7 +36,7 @@ internal fun StopPage(
             LaunchedEffect(stop) { aboutViewModel.loadTitle(stop, title.isSeries) }
             LaunchedEffect(episodeId) { episodeId?.let { aboutViewModel.loadEpisode(Stop.Title(it)) } }
             if (title.isSeries) SeriesPage(title, local.episodes[title.id], library, viewModel, about, episodeId, onOpen, onBack)
-            else MoviePage(title, library, viewModel, about, onOpen, onBack)
+            else MoviePage(title, local.verdicts[title.verdictKey], library, viewModel, about, onOpen, onBack)
         }
         is Stop.Request -> {
             LaunchedEffect(stop) { aboutViewModel.loadRequest(stop) }

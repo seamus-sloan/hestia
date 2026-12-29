@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sloan.hestia.AboutViewModel
 import com.sloan.hestia.LocalState
+import com.sloan.hestia.RATERS
 import com.sloan.hestia.Stop
 import com.sloan.hestia.TheaterState
 import com.sloan.hestia.TheaterViewModel
@@ -53,6 +54,7 @@ import com.sloan.hestia.playing
 import com.sloan.hestia.requests.RequestsViewModel
 import com.sloan.hestia.requests.Wanted
 import com.sloan.hestia.requests.stop
+import com.sloan.hestia.verdictKey
 import com.sloan.hestia.youTube
 import com.sloan.hestia.youtube.Video
 import kotlin.math.roundToInt
@@ -173,7 +175,7 @@ internal fun TheaterScreen(
     LaunchedEffect(state.playing == null) {
         if (state.playing == null) viewModel.answerSwitch(false)
     }
-    LaunchedEffect(touches) {
+    LaunchedEffect(touches, state.local.judging) {
         asleep = false
         delay(SLEEP_AFTER)
         asleep = true
@@ -230,6 +232,10 @@ internal fun TheaterScreen(
             state.local.switch?.takeIf { playing != null }?.let { switch ->
                 BackHandler { viewModel.answerSwitch(false) }
                 SwitchQuestion(playing.orEmpty(), switch.to, viewModel::answerSwitch)
+            }
+            state.local.judging?.let { movie ->
+                BackHandler { viewModel.judge(null) }
+                VerdictSheet(movie.name, RATERS, state.local.verdicts[movie.verdictKey], { viewModel.keepVerdict(movie, it) }) { viewModel.judge(null) }
             }
             AnimatedVisibility(sleep, enter = fadeIn(tween(900)), exit = fadeOut()) {
                 Box(Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }) {

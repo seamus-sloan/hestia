@@ -49,6 +49,7 @@ internal object Icons {
     val Shuffle = icon("M4,7h3l9,10h4M4,17h3l2.5,-2.8M13.5,9.8l2.5,-2.8h4M18,5l2,2 -2,2M18,15l2,2 -2,2")
     val Sound = icon("M4,9v6h4l5,4V5L8,9zM17,9a4,4 0 0 1 0,6")
     val Sparkle = icon("M12,3c1,5 4,8 9,9c-5,1 -8,4 -9,9c-1,-5 -4,-8 -9,-9c5,-1 8,-4 9,-9z")
+    val Star = icon("M12,3.5l2.6,5.3 5.9,0.9 -4.2,4.1 1,5.8 -5.3,-2.7 -5.3,2.7 1,-5.8 -4.2,-4.1 5.9,-0.9z")
     val Stop = icon("M6,6h12v12H6z")
     val Tv = icon("M4,7h16v11H4zM9,21h6M9,3l3,4 3,-4")
     val Up = icon("M6,15l6,-6 6,6")

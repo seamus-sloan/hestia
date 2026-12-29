@@ -78,7 +78,7 @@ class JellyfinClient(
             parameters.append("recursive", "true")
             parameters.append("sortBy", "DateCreated")
             parameters.append("sortOrder", "Descending")
-            parameters.append("fields", "Overview,RemoteTrailers,Genres")
+            parameters.append("fields", "Overview,RemoteTrailers,Genres,ProviderIds")
         }.map(ItemDto::toTitle)
     }
 
@@ -323,6 +323,7 @@ private class ItemDto(
         resumeAt = ticks(userData.positionTicks),
         trailer = trailers.firstNotNullOfOrNull { it.url },
         genres = genres,
+        tmdbId = providerIds["Tmdb"],
     )
 
     fun toUpNext(lastWatched: String?) = UpNext(
