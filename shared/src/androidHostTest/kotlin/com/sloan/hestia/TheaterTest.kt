@@ -1,6 +1,8 @@
 package com.sloan.hestia
 
+import com.sloan.hestia.gear.BEFORE_FILM
 import com.sloan.hestia.gear.Entity
+import com.sloan.hestia.gear.FORGET_LIGHTS
 import com.sloan.hestia.gear.GOOGLE_TV_REMOTE
 import com.sloan.hestia.gear.Gear
 import com.sloan.hestia.gear.GearException
@@ -242,6 +244,14 @@ class TheaterTest : DescribeSpec({
                     ServiceCall("media_player", "turn_off", PROJECTOR),
                     ServiceCall("media_player", "turn_off", RECEIVER),
                 )
+            }
+        }
+
+        it("keeps the lights off after a film that was turned off with everything else") {
+            runTest {
+                val fake = FakeTheater(inputs = mapOf(BEFORE_FILM to Entity("unknown", JsonObject(emptyMap()))))
+                theater(fake).switchTo(Mode.Off)
+                fake.calls shouldBe callsFor(Mode.Off) + FORGET_LIGHTS
             }
         }
 

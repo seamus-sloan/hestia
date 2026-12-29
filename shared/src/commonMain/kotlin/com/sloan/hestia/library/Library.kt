@@ -71,7 +71,9 @@ data class NowPlaying(
     val activeCaptions: Int? = null,
     val soundtracks: List<Track> = emptyList(),
     val activeSoundtrack: Int? = null,
-)
+) {
+    val isEpisode get() = artId != itemId
+}
 
 /** A device running Jellyfin that accepts remote control. */
 data class Player(val sessionId: String, val nowPlaying: NowPlaying?)

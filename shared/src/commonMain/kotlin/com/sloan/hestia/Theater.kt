@@ -1,6 +1,8 @@
 package com.sloan.hestia
 
 import com.sloan.hestia.gear.App
+import com.sloan.hestia.gear.BEFORE_FILM
+import com.sloan.hestia.gear.FORGET_LIGHTS
 import com.sloan.hestia.gear.GOOGLE_TV_REMOTE
 import com.sloan.hestia.gear.Gear
 import com.sloan.hestia.gear.GearException
@@ -45,7 +47,10 @@ private const val RECEIVER_SETTLING_CHECKS = 12
 class Theater(private val gear: Gear, private val jellyfin: ProjectorPlayer) : Stage {
 
     /** Tries every step of [mode], then throws the first [GearException] if any step failed. */
-    override suspend fun switchTo(mode: Mode) = switchTo(mode, callsFor(mode)) {}
+    override suspend fun switchTo(mode: Mode) {
+        val staysDark = mode == Mode.Off && gear.entity(BEFORE_FILM) != null
+        switchTo(mode, if (staysDark) callsFor(mode) + FORGET_LIGHTS else callsFor(mode)) {}
+    }
 
     override suspend fun turnScreenOff() = run(SCREEN_OFF)
 
@@ -55,7 +60,7 @@ class Theater(private val gear: Gear, private val jellyfin: ProjectorPlayer) : S
     /** Selecting the home screen covers whatever app is open, so that is left out when every input is already right. */
     private fun callsToShow(): List<ServiceCall> {
         val calls = callsFor(Mode.Movie)
-        val ready = calls.filter { it.service == "select_source" }.all { gear.entity(it.entityId)?.text("source") == it.data["source"] }
+        val ready = calls.filter { it.service == "select_source" }.all { it.entityId?.let(gear::entity)?.text("source") == it.data["source"] }
         return if (ready) calls.filter { it.entityId != PROJECTOR } else calls
     }
 

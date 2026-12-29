@@ -40,6 +40,9 @@ private val BARELY_STARTED = 2.minutes
 private const val WATCHED_LIMIT = "100"
 
 private const val SIMILAR_LIMIT = "12"
+/** The names chapters give the credits, but not a scene after them. */
+private val CREDITS = Regex("""(.*\W)?credits( continued)?|ed|ending|outro""", RegexOption.IGNORE_CASE)
+
 private val ON_SCREEN = setOf("Actor", "GuestStar")
 
 /** Jellyfin writes a day as a moment on it, such as 1997-12-12T05:00:00.0000000Z. */
@@ -133,13 +136,26 @@ class JellyfinClient(
         )
     }
 
+    /** Returns where the credits of a movie or an episode start, as the server found them or by the names of its chapters. */
+    suspend fun creditsAt(itemId: String): Duration? {
+        val found = json.decodeFromString<SegmentsDto>(
+            get {
+                appendPathSegments("MediaSegments", itemId)
+                parameters.append("includeSegmentTypes", "Outro")
+            },
+        ).items.maxOfOrNull(SegmentDto::startTicks)
+        val item = if (found == null) item(itemId) else null
+        val named = item?.chapters?.lastOrNull { CREDITS.matches(it.name.orEmpty()) && it.startTicks > (item.runTimeTicks ?: 0) / 2 }
+        return (found ?: named?.startTicks)?.let(::ticks)
+    }
+
     /** Marks a movie, an episode, or every episode of a series as [watched]. Either way it loses its place. */
     suspend fun setWatched(itemId: String, watched: Boolean) =
         post(method = if (watched) HttpMethod.Post else HttpMethod.Delete) { appendPathSegments("UserPlayedItems", itemId) }
 
     /** Returns the episode that follows the one playing, or null when there is none. */
     suspend fun episodeAfter(playing: NowPlaying): Episode? {
-        if (playing.artId == playing.itemId) return null
+        if (!playing.isEpisode) return null
         return items {
             appendPathSegments("Shows", playing.artId, "Episodes")
             parameters.append("startItemId", playing.itemId)
@@ -294,6 +310,7 @@ private class ItemDto(
     @SerialName("ProviderIds") val providerIds: Map<String, String?> = emptyMap(),
     @SerialName("ProductionLocations") val locations: List<String> = emptyList(),
     @SerialName("People") val people: List<PersonDto> = emptyList(),
+    @SerialName("Chapters") val chapters: List<ChapterDto> = emptyList(),
 ) {
     fun toTitle() = Title(
         id = id,
@@ -337,6 +354,15 @@ private class PersonDto(
     @SerialName("Role") val role: String? = null,
     @SerialName("Type") val type: String? = null,
 )
+
+@Serializable
+private class ChapterDto(@SerialName("Name") val name: String? = null, @SerialName("StartPositionTicks") val startTicks: Long)
+
+@Serializable
+private class SegmentsDto(@SerialName("Items") val items: List<SegmentDto>)
+
+@Serializable
+private class SegmentDto(@SerialName("StartTicks") val startTicks: Long)
 
 @Serializable
 private class PreferencesDto(@SerialName("CustomPrefs") val custom: Map<String, String?> = emptyMap())

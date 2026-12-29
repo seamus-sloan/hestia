@@ -12,11 +12,11 @@ const val PROJECTOR_CAST = Env.PROJECTOR_CAST
 /** What a room is being used for. */
 enum class Mode { Movie, PlayStation, Off }
 
-/** One Home Assistant action aimed at one entity. */
+/** One Home Assistant action aimed at one entity, or at none when it makes something new. */
 data class ServiceCall(
     val domain: String,
     val service: String,
-    val entityId: String,
+    val entityId: String?,
     val data: Map<String, Any> = emptyMap(),
 )
 

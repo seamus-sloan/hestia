@@ -313,6 +313,27 @@ class JellyfinClientTest : DescribeSpec({
         }
     }
 
+    describe("creditsAt") {
+        val length = """"Id":"m1","Name":"Gifted","RunTimeTicks":60000000000"""
+
+        it("believes the server when it has found the credits") {
+            answer("""{"Items":[{"StartTicks":54000000000}]}""")
+            jellyfin.creditsAt("m1") shouldBe 90.minutes
+        }
+
+        listOf(
+            "the last credits chapter" to """{"Name":"End Credits","StartPositionTicks":54000000000},{"Name":"End Credits Continued","StartPositionTicks":55800000000}""" to 93.minutes,
+            "no scene after the credits" to """{"Name":"Credits","StartPositionTicks":54000000000},{"Name":"Post-Credits Scene","StartPositionTicks":59400000000}""" to 90.minutes,
+            "no opening credits" to """{"Name":"Opening Credits","StartPositionTicks":600000000}""" to null,
+        ).forEach { (case, expected) ->
+            it("picks ${case.first} from the chapters") {
+                answer("""{"Items":[]}""")
+                answer("""{$length,"Chapters":[${case.second}]}""")
+                jellyfin.creditsAt("m1") shouldBe expected
+            }
+        }
+    }
+
     describe("setWatched") {
         listOf(true to "POST", false to "DELETE").forEach { (watched, method) ->
             it("sends $method when watched is $watched") {

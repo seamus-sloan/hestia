@@ -108,7 +108,7 @@ class HomeAssistantClient(
         val id = send("call_service", answer) {
             put("domain", call.domain)
             put("service", call.service)
-            putJsonObject("target") { put("entity_id", call.entityId) }
+            call.entityId?.let { putJsonObject("target") { put("entity_id", it) } }
             putJsonObject("service_data") { call.data.forEach { (name, value) -> put(name, value.toJson()) } }
         }
         try {

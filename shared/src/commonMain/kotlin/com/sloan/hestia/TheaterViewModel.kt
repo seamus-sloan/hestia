@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.sloan.hestia.gear.App
 import com.sloan.hestia.gear.Entity
 import com.sloan.hestia.gear.GearException
+import com.sloan.hestia.gear.HouseLights
 import com.sloan.hestia.gear.Key
 import com.sloan.hestia.gear.Link
 import com.sloan.hestia.gear.Mode
@@ -28,6 +29,7 @@ import com.sloan.hestia.library.Shelf
 import com.sloan.hestia.library.Title
 import com.sloan.hestia.library.UpNext
 import com.sloan.hestia.youtube.Video
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -92,6 +94,8 @@ data class LocalState(
     val player: Player? = null,
     /** What follows the episode the player is on. */
     val nextEpisode: Episode? = null,
+    /** Where the credits of what's playing start, when that is known and no episode follows. */
+    val creditsAt: Duration? = null,
     /** The last video this device started, for its artwork. */
     val startedVideo: Video? = null,
     /** The bedroom TV's picture mode, which Home Assistant doesn't know. */
@@ -105,8 +109,10 @@ data class LocalState(
 
 class TheaterViewModel(private val services: Services) : ViewModel() {
     private val local = MutableStateFlow(LocalState())
-    private val dials = mutableMapOf<String, Channel<ServiceCall>>()
+    private val dials = mutableMapOf<String?, Channel<ServiceCall>>()
     private val jumps = Jumps(services.jellyfin)
+    private val watch = FilmWatch()
+    private val lights = HouseLights(services.home)
     private val libraryChanges = MutableStateFlow(0)
     private var task: Job? = null
 
@@ -308,17 +314,36 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
 
     private suspend fun followEpisode() =
         local.map { it.player?.nowPlaying }.distinctUntilChangedBy { it?.itemId }.collectLatest { playing ->
-            local.update { it.copy(nextEpisode = null) }
+            local.update { it.copy(nextEpisode = null, creditsAt = null) }
             if (playing == null) return@collectLatest
-            while (!attempt { services.jellyfin.episodeAfter(playing).let { next -> local.update { it.copy(nextEpisode = next) } } }) {
-                delay(LIBRARY_RETRY_INTERVAL)
+            while (!attempt { lookAhead(playing) }) delay(LIBRARY_RETRY_INTERVAL)
+        }
+
+    private suspend fun lookAhead(playing: NowPlaying) {
+        val next = services.jellyfin.episodeAfter(playing)
+        local.update { it.copy(nextEpisode = next) }
+        if (next != null) return
+        val creditsAt = services.jellyfin.creditsAt(playing.itemId)
+        local.update { it.copy(creditsAt = creditsAt) }
+    }
+
+    /** Does what a movie theater does when a film starts or ends. */
+    private fun follow(cue: Cue?) {
+        if (cue == null || services.tv != Tv.Theater) return
+        viewModelScope.launch {
+            attempt {
+                when (cue) {
+                    Cue.Start -> lights.dim(Clock.System.now())
+                    is Cue.End -> lights.raise()
+                }
             }
         }
+    }
 
     private suspend fun followPlayer() {
         while (true) {
             val player = try {
-                services.jellyfin.projector()
+                services.jellyfin.projector().also { follow(watch.see(it?.nowPlaying, local.value.creditsAt, Clock.System.now())) }
             } catch (_: IOException) {
                 local.value.player
             }
