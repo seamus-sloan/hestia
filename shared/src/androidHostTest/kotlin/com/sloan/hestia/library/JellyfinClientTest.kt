@@ -243,7 +243,7 @@ class JellyfinClientTest : DescribeSpec({
                 paused = true,
                 position = 61.seconds,
                 length = 119.minutes,
-                captions = listOf(Captions(3, "English SDH")),
+                captions = listOf(Track(3, "English SDH")),
                 activeCaptions = 3,
             )
         }
@@ -262,7 +262,22 @@ class JellyfinClientTest : DescribeSpec({
                 {"Type":"Subtitle","Index":8,"DisplayTitle":"English - SUBRIP","Codec":"subrip","Language":"eng"}]}"""
             answer("[${session(Env.JELLYFIN_PROJECTOR, true, playing)}]")
             jellyfin.projector()?.nowPlaying?.captions shouldBe
-                listOf(Captions(8, "English"), Captions(2, "Arabic - Default"))
+                listOf(Track(8, "English"), Track(2, "Arabic - Default"))
+        }
+
+        it("lists the sound tracks English first and says which one plays") {
+            val playing = ""","NowPlayingItem":{"Id":"m1","Name":"Ray Gunn","MediaStreams":[
+                {"Type":"Audio","Index":1,"DisplayTitle":"Japanese - FLAC - Stereo - Default","Codec":"flac","Language":"jpn"},
+                {"Type":"Audio","Index":2,"DisplayTitle":"English - Dolby Digital - 5.1","Codec":"ac3","Language":"eng"}]},
+                "PlayState":{"AudioStreamIndex":1}"""
+            answer("[${session(Env.JELLYFIN_PROJECTOR, true, playing)}]")
+            jellyfin.projector()?.nowPlaying shouldBe NowPlaying(
+                itemId = "m1",
+                artId = "m1",
+                title = "Ray Gunn",
+                soundtracks = listOf(Track(2, "English - Dolby Digital - 5.1"), Track(1, "Japanese - FLAC - Stereo")),
+                activeSoundtrack = 1,
+            )
         }
 
         it("reports no active captions when they are off") {
@@ -295,6 +310,18 @@ class JellyfinClientTest : DescribeSpec({
                     """{"Name":"SetSubtitleStreamIndex","Arguments":{"Index":"$sent"}}""",
                 )
             }
+        }
+    }
+
+    describe("playSoundtrack") {
+        it("asks the projector for the track") {
+            answer("")
+            jellyfin.playSoundtrack(Player("s1", null), 2)
+
+            val request = server.takeRequest()
+            request.url.encodedPath shouldBe "/Sessions/s1/Command"
+            Json.parseToJsonElement(request.body!!.utf8()) shouldBe
+                Json.parseToJsonElement("""{"Name":"SetAudioStreamIndex","Arguments":{"Index":"2"}}""")
         }
     }
 

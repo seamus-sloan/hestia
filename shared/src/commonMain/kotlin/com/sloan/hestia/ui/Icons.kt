@@ -33,6 +33,7 @@ internal object Icons {
     val Left = icon("M15,6l-6,6 6,6")
     val Minus = icon("M5,12h14")
     val More = icon("M12,4.5a0.7,0.7 0 1 0 0.01,0M12,11.3a0.7,0.7 0 1 0 0.01,0M12,18.1a0.7,0.7 0 1 0 0.01,0")
+    val Music = icon("M9,18v-12l11,-2v12M9,18a2.5,2.5 0 1 1 -5,0a2.5,2.5 0 1 1 5,0M20,16a2.5,2.5 0 1 1 -5,0a2.5,2.5 0 1 1 5,0")
     val Muted = icon("M4,9v6h4l5,4V5L8,9zM17,9l5,6M22,9l-5,6")
     val Next = icon("M6,6v12l9,-6zM18.5,6v12")
     val Pause = icon("M8,5v14M16,5v14")

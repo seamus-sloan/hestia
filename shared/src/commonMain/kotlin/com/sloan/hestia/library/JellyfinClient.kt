@@ -219,10 +219,15 @@ class JellyfinClient(
     }
 
     /** Switches to the captions with [index], or turns them off when it is null. */
-    suspend fun showCaptions(player: Player, index: Int?) {
+    suspend fun showCaptions(player: Player, index: Int?) = switchTrack(player, "SetSubtitleStreamIndex", index ?: CAPTIONS_OFF)
+
+    /** Switches to the sound track with [index], such as another language or fewer channels. */
+    suspend fun playSoundtrack(player: Player, index: Int) = switchTrack(player, "SetAudioStreamIndex", index)
+
+    private suspend fun switchTrack(player: Player, name: String, index: Int) {
         val command = buildJsonObject {
-            put("Name", "SetSubtitleStreamIndex")
-            putJsonObject("Arguments") { put("Index", (index ?: CAPTIONS_OFF).toString()) }
+            put("Name", name)
+            putJsonObject("Arguments") { put("Index", index.toString()) }
         }
         post(command) { appendPathSegments("Sessions", player.sessionId, "Command") }
     }
@@ -372,10 +377,13 @@ private class NowPlayingDto(
         paused = state.isPaused,
         position = ticks(state.positionTicks),
         length = ticks(runTimeTicks),
-        captions = streams.filter { it.type == "Subtitle" }.sortedByDescending { it.language == "eng" }
-            .map(StreamDto::toCaptions),
+        captions = tracks("Subtitle").map(StreamDto::toCaptions),
         activeCaptions = state.captionsIndex?.takeIf { it != CAPTIONS_OFF },
+        soundtracks = tracks("Audio").map(StreamDto::toSoundtrack),
+        activeSoundtrack = state.soundtrackIndex,
     )
+
+    private fun tracks(type: String) = streams.filter { it.type == type }.sortedByDescending { it.language == "eng" }
 }
 
 @Serializable
@@ -386,7 +394,9 @@ private class StreamDto(
     @SerialName("Codec") val codec: String? = null,
     @SerialName("Language") val language: String? = null,
 ) {
-    fun toCaptions() = Captions(index, title?.removeSuffix(" - ${codec?.uppercase()}") ?: "Captions")
+    fun toCaptions() = Track(index, title?.removeSuffix(" - ${codec?.uppercase()}") ?: "Captions")
+
+    fun toSoundtrack() = Track(index, title?.removeSuffix(" - Default") ?: "Sound track")
 }
 
 @Serializable
@@ -394,4 +404,5 @@ private class PlayStateDto(
     @SerialName("IsPaused") val isPaused: Boolean = false,
     @SerialName("PositionTicks") val positionTicks: Long? = null,
     @SerialName("SubtitleStreamIndex") val captionsIndex: Int? = null,
+    @SerialName("AudioStreamIndex") val soundtrackIndex: Int? = null,
 )

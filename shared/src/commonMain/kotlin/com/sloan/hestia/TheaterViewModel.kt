@@ -241,6 +241,8 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
 
     fun showCaptions(index: Int?) = withPlayer { services.jellyfin.showCaptions(it, index) }
 
+    fun playSoundtrack(index: Int) = withPlayer { services.jellyfin.playSoundtrack(it, index) }
+
     fun dismissProblem() = local.update { it.copy(problem = null) }
 
     private fun withPlayer(action: suspend (Player) -> Unit) {

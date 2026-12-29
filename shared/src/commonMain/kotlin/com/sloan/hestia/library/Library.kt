@@ -53,8 +53,8 @@ data class UpNext(
     val left: Duration? get() = if (progress > 0) resumeAt * (1.0 / progress - 1) else null
 }
 
-/** One caption track. */
-data class Captions(val index: Int, val label: String)
+/** One set of captions, or one sound track. */
+data class Track(val index: Int, val label: String)
 
 /** What the projector's Jellyfin app is playing. */
 data class NowPlaying(
@@ -66,9 +66,11 @@ data class NowPlaying(
     val paused: Boolean = false,
     val position: Duration = Duration.ZERO,
     val length: Duration = Duration.ZERO,
-    val captions: List<Captions> = emptyList(),
+    val captions: List<Track> = emptyList(),
     /** Index of the captions on screen, or null when they are off. */
     val activeCaptions: Int? = null,
+    val soundtracks: List<Track> = emptyList(),
+    val activeSoundtrack: Int? = null,
 )
 
 /** A device running Jellyfin that accepts remote control. */

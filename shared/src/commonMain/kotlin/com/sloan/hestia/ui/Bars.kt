@@ -209,7 +209,7 @@ internal fun PictureMenu(state: TheaterState, onSelect: (String) -> Unit) {
 }
 
 @Composable
-private fun MenuButton(button: @Composable (open: () -> Unit) -> Unit, choices: @Composable (close: () -> Unit) -> Unit) {
+internal fun MenuButton(button: @Composable (open: () -> Unit) -> Unit, choices: @Composable (close: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         button { open = true }

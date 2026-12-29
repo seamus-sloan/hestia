@@ -57,7 +57,7 @@ private val AHEAD = 30.seconds
 private val TALL_ENOUGH_TO_STACK = 460.dp
 
 /** How wide the controls are when all of them show, in small buttons. */
-private const val WIDEST_TRANSPORT = 6.3f
+private const val WIDEST_TRANSPORT = 7.3f
 
 /** How long a jump is trusted over the projector, which takes a few seconds to report it. */
 private val SEEK_SETTLE = 6.seconds
@@ -109,11 +109,16 @@ private fun Names(onScreen: OnScreen, playhead: Playhead, size: Float) = Column(
 private fun Transport(onScreen: OnScreen, playhead: Playhead, viewModel: TheaterViewModel) = BoxWithConstraints(Modifier.fillMaxWidth()) {
     val roomy = LocalSpace.current == Space.Roomy
     val gap = if (roomy) 14.dp else 8.dp
-    val small = min(if (roomy) 72.dp else 52.dp, (maxWidth - gap * 5) / WIDEST_TRANSPORT)
+    val small = min(if (roomy) 72.dp else 52.dp, (maxWidth - gap * 6) / WIDEST_TRANSPORT)
     val film = onScreen.film
     val skip = onScreen.skip ?: playhead::skip
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(gap, Alignment.CenterHorizontally), Alignment.CenterVertically) {
-        if (film != null && film.captions.isNotEmpty()) CaptionsButton(film, small, viewModel::showCaptions)
+        if (film != null && film.captions.isNotEmpty()) {
+            TracksButton(Icons.Captions, "Captions", small, listOf(null to "Off") + film.captions.map { it.index to it.label }, film.activeCaptions, viewModel::showCaptions)
+        }
+        if (film != null && film.soundtracks.size > 1) {
+            TracksButton(Icons.Music, "Sound track", small, film.soundtracks.map { it.index to it.label }, film.activeSoundtrack, viewModel::playSoundtrack)
+        }
         if (film != null) RoundButton(Icons.Rewind, "Back 10 seconds", small) { skip(BACK) }
         RoundButton(if (onScreen.paused) Icons.Play else Icons.Pause, if (onScreen.paused) "Resume" else "Pause", small * 1.3f, lit = true, onScreen.togglePause)
         if (film != null) RoundButton(Icons.Forward, "Skip 30 seconds", small) { skip(AHEAD) }
@@ -126,20 +131,15 @@ private fun Transport(onScreen: OnScreen, playhead: Playhead, viewModel: Theater
 private fun RoundButton(icon: ImageVector, label: String, size: Dp, lit: Boolean = false, onClick: () -> Unit) =
     Pressable(onClick, Modifier.size(size), lit) { Glyph(icon, label, size * 0.42f) }
 
+/** Offers [tracks], each with its index and its name, and marks the [active] one. */
 @Composable
-private fun CaptionsButton(film: NowPlaying, size: Dp, onSelect: (Int?) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    fun choose(index: Int?) {
-        open = false
-        onSelect(index)
-    }
-    Box {
-        RoundButton(Icons.Captions, "Captions", size) { open = true }
-        Menu(open, { open = false }) {
-            MenuChoice("Off", selected = film.activeCaptions == null) { choose(null) }
-            film.captions.forEach { captions ->
-                MenuChoice(captions.label, selected = captions.index == film.activeCaptions) { choose(captions.index) }
-            }
+internal fun <T> TracksButton(icon: ImageVector, label: String, size: Dp, tracks: List<Pair<T, String>>, active: T?, onSelect: (T) -> Unit) = MenuButton(
+    button = { open -> RoundButton(icon, label, size, onClick = open) },
+) { close ->
+    tracks.forEach { (index, name) ->
+        MenuChoice(name, selected = index == active) {
+            close()
+            onSelect(index)
         }
     }
 }
