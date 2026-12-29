@@ -43,6 +43,7 @@ internal object Icons {
     val Remote = icon("M8,3h8v18H8zM12,6.5a2,2 0 1 0 0.01,0M11,14h2M11,17h2")
     val Right = icon("M9,6l6,6 -6,6")
     val Rewind = icon("M4,5v5h5M4.5,10a8,8 0 1 1 -0.3,4")
+    val Roll = icon("M12,3a9,9 0 1 0 0.01,0M12,12.5a1.5,1.5 0 0 1 2.5,1a3,3 0 0 1 -5.5,0.5a4.5,4.5 0 0 1 7,-5")
     val Search = icon("M10.5,4a6.5,6.5 0 1 0 0.01,0M15.5,15.5l5,5")
     val Shuffle = icon("M4,7h3l9,10h4M4,17h3l2.5,-2.8M13.5,9.8l2.5,-2.8h4M18,5l2,2 -2,2M18,15l2,2 -2,2")
     val Sound = icon("M4,9v6h4l5,4V5L8,9zM17,9a4,4 0 0 1 0,6")

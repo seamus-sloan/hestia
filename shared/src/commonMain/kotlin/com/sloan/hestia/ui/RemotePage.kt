@@ -54,6 +54,7 @@ private fun moves(viewModel: TheaterViewModel) = listOf(
 private fun apps(viewModel: TheaterViewModel) = listOf(
     RemoteKey("Jellyfin", Icons.Clap) { viewModel.open(App.Jellyfin) },
     RemoteKey("YouTube", Icons.Video) { viewModel.open(App.YouTube) },
+    RemoteKey("Crunchyroll", Icons.Roll) { viewModel.open(App.Crunchyroll) },
 )
 
 /** The remote of a screen that is [on] or can be turned on, beside what's playing when something is. [onCast] opens who is in it. */

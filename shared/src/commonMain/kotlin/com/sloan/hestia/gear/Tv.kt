@@ -17,7 +17,7 @@ enum class Key(internal val google: String, internal val samsung: String, intern
 }
 
 /** An app that is worth a button on the remote. */
-enum class App { Jellyfin, YouTube }
+enum class App { Jellyfin, YouTube, Crunchyroll }
 
 /** The screen in a room. [remote] tells whether it is on, and [speaker] sets its volume, never above [maxVolume]. */
 enum class Tv(val jellyfinName: String, val remote: String, val speaker: String, val maxVolume: Int) {

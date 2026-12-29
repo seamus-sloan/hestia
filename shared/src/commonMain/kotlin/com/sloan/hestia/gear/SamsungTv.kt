@@ -36,6 +36,7 @@ class SamsungTv(private val http: HttpClient, private val apps: String, private 
     private val App.id get() = when (this) {
         App.Jellyfin -> "AprZAARz4r.Jellyfin"
         App.YouTube -> "111299001912"
+        App.Crunchyroll -> "3202302030097"
     }
 
     override suspend fun isOn() = ask("")?.get("device")?.jsonObject?.get("PowerState")?.jsonPrimitive?.contentOrNull == "on"

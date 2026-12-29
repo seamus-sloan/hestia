@@ -26,6 +26,7 @@ private val ASK_TV = ServiceCall("homeassistant", "update_entity", Env.LIVING_RO
 private val App.id get() = when (this) {
     App.Jellyfin -> "592369"
     App.YouTube -> "837"
+    App.Crunchyroll -> "2595"
 }
 
 /** Runs the living room's Roku TV. Opening an app wakes it. */

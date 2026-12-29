@@ -82,6 +82,7 @@ class Theater(private val gear: Gear, private val jellyfin: ProjectorPlayer) : S
         when (app) {
             App.Jellyfin -> OPEN_JELLYFIN
             App.YouTube -> openLink("https://www.youtube.com")
+            App.Crunchyroll -> openLink("crunchyroll://")
         },
     )
 

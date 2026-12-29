@@ -7,7 +7,7 @@ Runs a home theater from a tablet or phone: the projector, the receiver, the lig
 - **Cast and more:** who is in it and how old they were, scores from IMDb and Rotten Tomatoes, where it was filmed, and what else you have with the same people. While something plays, "Who's in this?" on Remote opens it.
 - **YouTube:** new videos from your subscriptions, and search.
 - **Seerr:** look into and request what the library doesn't have yet.
-- **Remote:** the projector's remote. When something starts it opens by itself, with the film and its controls beside the pad.
+- **Remote:** the room's remote, with buttons for Jellyfin, YouTube and Crunchyroll. When something starts it opens by itself, with the film and its controls beside the pad.
 - **Lights:** their brightness and scenes.
 - **Other rooms:** pick the room at the top, and the app shows what that room has. The bedroom has a Samsung TV that plays the library and YouTube, and the living room has a Roku TV that does too. So far the gaming area and the office have only lights.
 
