@@ -143,19 +143,22 @@ internal fun TopBar(
     viewModel: TheaterViewModel,
     volume: DialState,
     onScreen: OnScreen?,
+    notice: Notice?,
     openPlaying: () -> Unit,
 ) {
     BoxWithConstraints {
         val showsClock = maxWidth >= if (onScreen == null) 860.dp else 1_000.dp
+        // A phone's bar has no spare room, so its lamps make way for a notice.
+        val lampsFit = notice == null || maxWidth >= 860.dp
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (showsClock) Heading(rememberClock(), 30.sp, Modifier.padding(start = 8.dp, end = 10.dp), maxLines = 1)
-            if (room == Room.Theater) {
+            if (room == Room.Theater && lampsFit) {
                 EVERYDAY_LIGHTS.forEach { lights ->
                     val on = state.entities[lights.id]?.state == "on"
                     Lamp(lights.name, on) { viewModel.press(setLight(lights.id, !on)) }
                 }
             }
-            Box(Modifier.weight(1f)) { if (onScreen != null) PlayingPill(onScreen, openPlaying) }
+            Box(Modifier.weight(1f)) { if (notice != null) NoticePill(notice) else if (onScreen != null) PlayingPill(onScreen, openPlaying) }
             RoomMenu(room, goToRoom)
             if (room.tv != null && room.tv != Tv.LivingRoom) {
                 PictureMenu(state, viewModel::setPicture)
@@ -345,29 +348,32 @@ internal fun Dock(pages: List<Page>, current: Page, goTo: (Page) -> Unit) = BoxW
     }
 }
 
-/** One line for what is happening or what went wrong. Takes no room when all is well. */
-@Composable
-internal fun Status(state: TheaterState, onDismiss: () -> Unit, signIn: SignInAgain) {
-    val problem = state.local.problem
-    val (text, action) = when {
-        state.link == Link.TokenRejected -> "Home Assistant rejected this device. Tap to sign in again" to signIn.homeAssistant
-        state.local.signedOut -> "Jellyfin signed this device out. Tap to sign in again" to signIn.jellyfin
-        state.link == Link.Connecting -> "Connecting to Home Assistant" to null
-        problem != null -> problem to onDismiss
-        else -> (state.local.busyWith ?: return) to null
+/** What is happening or what went wrong, and what a tap on it does. */
+internal class Notice(val text: String, val onTap: (() -> Unit)?)
+
+/** Returns what needs saying, or null when all is well. */
+internal fun TheaterState.notice(onDismiss: () -> Unit, signIn: SignInAgain): Notice? {
+    val problem = local.problem
+    return when {
+        link == Link.TokenRejected -> Notice("Home Assistant rejected this device. Tap to sign in again", signIn.homeAssistant)
+        local.signedOut -> Notice("Jellyfin signed this device out. Tap to sign in again", signIn.jellyfin)
+        link == Link.Connecting -> Notice("Connecting to Home Assistant", null)
+        problem != null -> Notice(problem, onDismiss)
+        else -> local.busyWith?.let { Notice(it, null) }
     }
-    Label(
-        text,
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Hearth.Well)
-            .clickable(enabled = action != null) { action?.invoke() }
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        size = 16.sp,
-        maxLines = 2,
-    )
 }
+
+/** A [notice] in the top bar's spare room, so nothing on the page moves when it comes and goes. */
+@Composable
+private fun NoticePill(notice: Notice) = Box(
+    Modifier
+        .height(LocalSpace.current.bar)
+        .clip(CircleShape)
+        .background(Hearth.Well)
+        .clickable(enabled = notice.onTap != null) { notice.onTap?.invoke() }
+        .padding(horizontal = 18.dp),
+    Alignment.CenterStart,
+) { Label(notice.text, size = 14.sp, maxLines = 2) }
 
 /** A question over everything else. Tapping anywhere beside it runs [onDismiss]. */
 @Composable

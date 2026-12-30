@@ -58,11 +58,15 @@ import com.sloan.hestia.youTube
 import com.sloan.hestia.youtube.Video
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 
 private val SLEEP_AFTER = 5.minutes
 private val LEFT_ALONE_AFTER = 30.minutes
+
+/** How long a touch holds a phone's screen awake before its own timer starts, enough to outlast a short video. */
+private val HELD_AWAKE_FOR = 45.seconds
 
 /** How much darker the fire is while something plays, for a dark room. */
 private const val DIMMED_FOR_FILM = 0.5f
@@ -127,6 +131,7 @@ internal fun TheaterScreen(
     signIn: SignInAgain,
     volumeButtons: VolumeButtons,
     onLeftAlone: (Boolean) -> Unit,
+    onHeldAwake: (Boolean) -> Unit,
     youTube: @Composable (onPlay: (Video) -> Unit) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -180,6 +185,7 @@ internal fun TheaterScreen(
         asleep = true
     }
     LeftAlone(touches, playing = showing || state.mode == Mode.PlayStation, onLeftAlone)
+    HeldAwake(touches, onHeldAwake)
     BoxWithConstraints(
         Modifier.fillMaxSize().pointerInput(Unit) {
             awaitPointerEventScope {
@@ -260,7 +266,15 @@ internal fun LeftAlone(touches: Int, playing: Boolean, onLeftAlone: (Boolean) ->
     onLeftAlone(true)
 }
 
-/** What stays around every [place], which belongs to a [page]: the bar above, the dock below, and whatever needs saying in between. */
+/** Tells [onHeldAwake] to hold the screen awake at each touch, and to let go once nobody has touched the app for a while. */
+@Composable
+internal fun HeldAwake(touches: Int, onHeldAwake: (Boolean) -> Unit) = LaunchedEffect(touches) {
+    onHeldAwake(true)
+    delay(HELD_AWAKE_FOR)
+    onHeldAwake(false)
+}
+
+/** What stays around every [place], which belongs to a [page]: the bar above with whatever needs saying in it, and the dock below. */
 @Composable
 private fun Frame(
     room: Room,
@@ -278,12 +292,13 @@ private fun Frame(
 ) {
     val space = LocalSpace.current
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val notice = state.notice(viewModel::dismissProblem, signIn)
+    LaunchedEffect(notice?.text) { if (notice != null) tuck.away = false }
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = space.margin, vertical = space.gap)) {
         if (!typing || space != Space.Sideways) {
-            Tucked(tuck, space.gap) { TopBar(room, goToRoom, state, viewModel, volume, onScreen.takeIf { page != Page.Remote }) { goTo(Page.Remote) } }
+            Tucked(tuck, space.gap) { TopBar(room, goToRoom, state, viewModel, volume, onScreen.takeIf { page != Page.Remote }, notice) { goTo(Page.Remote) } }
         }
         Column(Modifier.weight(1f), Arrangement.spacedBy(space.gap)) {
-            Status(state, viewModel::dismissProblem, signIn)
             Crossfade(place, Modifier.weight(1f), tween(180), label = "page", content = content)
             if (room.tv != null && state.local.busyWith == null && state.youTube is YouTube.WhoIsWatching) WhoIsWatching(viewModel::press)
             if (!typing && room.pages.size > 1) Dock(room.pages, page) { goTo(it) }

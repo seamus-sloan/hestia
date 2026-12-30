@@ -34,11 +34,17 @@ import com.sloan.hestia.theaterHttp
 
 /**
  * The whole app. Asks for whatever sign-in [store] is missing, then shows the theater. [onLeftAlone] learns when nobody
- * needs the screen any more, and when somebody does again.
+ * needs the screen any more, and when somebody does again. [onHeldAwake] learns when a touch should keep the screen from
+ * dimming, and when that has worn off.
  */
 @OptIn(ExperimentalCoilApi::class)
 @Composable
-fun HestiaApp(store: CredentialStore, volumeButtons: VolumeButtons = VolumeButtons(), onLeftAlone: (Boolean) -> Unit = {}) = TheaterTheme {
+fun HestiaApp(
+    store: CredentialStore,
+    volumeButtons: VolumeButtons = VolumeButtons(),
+    onLeftAlone: (Boolean) -> Unit = {},
+    onHeldAwake: (Boolean) -> Unit = {},
+) = TheaterTheme {
     val http = remember { theaterHttp() }
     setSingletonImageLoaderFactory { context ->
         ImageLoader.Builder(context).components { add(KtorNetworkFetcherFactory(http)) }.build()
@@ -81,6 +87,7 @@ fun HestiaApp(store: CredentialStore, volumeButtons: VolumeButtons = VolumeButto
                     ),
                     volumeButtons = volumeButtons,
                     onLeftAlone = onLeftAlone,
+                    onHeldAwake = onHeldAwake,
                     youTube = { onPlay ->
                         YouTubePage(http, credentials.youTube, { keep { copy(youTube = it) } }, onPlay)
                     },

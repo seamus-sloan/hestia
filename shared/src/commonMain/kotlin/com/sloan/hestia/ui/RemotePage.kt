@@ -139,7 +139,7 @@ private fun Block(label: String, icon: ImageVector, modifier: Modifier, lit: Boo
         }
     }
 
-/** Calls [press] once per swipe, with the way it went. */
+/** Calls [press] once per swipe, with the way opposite to it: a swipe drags what is on the screen, as it does on a phone. */
 private fun Modifier.onSwipe(press: (Key) -> Unit) = pointerInput(press) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
@@ -148,7 +148,7 @@ private fun Modifier.onSwipe(press: (Key) -> Unit) = pointerInput(press) {
             val (x, y) = finger.position - down.position
             if (maxOf(abs(x), abs(y)) < SWIPE.toPx()) continue
             finger.consume()
-            press(if (abs(x) > abs(y)) (if (x > 0) Key.Right else Key.Left) else (if (y > 0) Key.Down else Key.Up))
+            press(if (abs(x) > abs(y)) (if (x > 0) Key.Left else Key.Right) else (if (y > 0) Key.Up else Key.Down))
             break
         }
     }

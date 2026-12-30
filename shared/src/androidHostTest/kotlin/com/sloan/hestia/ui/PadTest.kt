@@ -21,7 +21,7 @@ class PadTest {
     private fun show() = compose.setContent { Pad({ presses += it }, 300.dp) }
 
     @Test
-    fun `moves once the way each swipe goes`() {
+    fun `moves once against each swipe, the way a finger drags a page`() {
         show()
 
         listOf(Offset(20f, -120f), Offset(-20f, 120f), Offset(-120f, 20f), Offset(120f, -20f)).forEach { way ->
@@ -32,7 +32,7 @@ class PadTest {
             }
         }
 
-        compose.runOnIdle { presses.shouldContainExactly(Key.Up, Key.Down, Key.Left, Key.Right) }
+        compose.runOnIdle { presses.shouldContainExactly(Key.Down, Key.Up, Key.Right, Key.Left) }
     }
 
     @Test

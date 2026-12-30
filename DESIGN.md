@@ -175,6 +175,7 @@ Always landscape, in two sizes of room, chosen by the space the window has and n
 - **A wall of posters takes the room it can.** A scroll down the wall slides the top bar and the search row out of the way, and a scroll back up returns them. The dock stays.
 - **Posters** fill the width in columns of at least 132dp when Roomy, which is seven across on the theater's tablet, and 108dp otherwise.
 - **Typing** hides the dock, and the top bar too when Sideways.
+- **What needs saying** sits in the top bar's spare room: what the app is busy with, or what went wrong. Nothing on the page moves when it comes and goes. A phone's bar has no spare room, so the theater's lamps make way for it. It brings back a bar that a wall of posters had slid away.
 - **Lists melt** away over 14dp at their top and bottom instead of being cut off.
 
 ## Elevation & Depth
@@ -232,7 +233,7 @@ The fire behind every page (`Glow.kt`). Its height follows the volume, or the li
 The same for the library and for what can be requested. Rows of 116dp tiles, each a poster or a portrait with its name and one or two details under it (`AboutPage.kt`). Scores are 48dp Wells beside the story, Raised where they sit in a Well already, and each opens its source. On a phone they come after the buttons, so Play stays in reach. A show keeps all this behind "Cast and more", next to its seasons, and opens on it when an episode is playing. A pill with an arrow leaving a box goes outside Hestia. Back stays put while the page scrolls under it.
 
 ### The Pad
-Four arrows around OK (`RemotePage.kt`). A swipe anywhere on it, OK included, moves one step that way as soon as the finger has gone 32dp. Anything shorter is still a tap on whatever is under it. OK is lit while nothing plays; while the screen is off, Turn on is lit instead.
+Four arrows around OK (`RemotePage.kt`). A swipe anywhere on it, OK included, moves one step as soon as the finger has gone 32dp. It moves against the swipe, because a swipe drags what is on the screen the way it does on a phone: a swipe up goes down to the next thing. Anything shorter is still a tap on whatever is under it. OK is lit while nothing plays; while the screen is off, Turn on is lit instead.
 
 ### The Player
 What the Remote page shows beside the pad while something plays (`Player.kt`): the picture, the name, how far in it is, and the controls. Pause is the only lit control, so the pad's OK rests until nothing plays. Next episode shows only when there is one. The picture opens who is in it, with a "Who's in this?" badge, for anything from the library. Dragging the bar jumps when the finger lets go. A video that doesn't tell its length gets only pause and stop.
