@@ -168,11 +168,12 @@ Always landscape, in two sizes of room, chosen by the space the window has and n
 | Space | When | Margin | Gap | Bar height |
 |---|---|---|---|---|
 | Sideways | shorter than 520dp | 14dp | 8dp | 48dp |
-| Roomy | everything else | 40dp | 16dp | 56dp |
+| Roomy | everything else | 40dp | 16dp | 48dp |
 
 - **The frame never changes.** A bar on top holds the light switches, what's playing, the room and the volume. A dock at the bottom holds the pages, in rooms with more than one. Only the middle crossfades.
-- **The dock** puts names beside its icons from 860dp, and under them below that.
-- **Posters** fill the width in columns of at least 165dp when Roomy and 108dp otherwise.
+- **The dock** is 4dp taller than a bar. It puts names beside its icons from 860dp, and under them below that.
+- **A wall of posters takes the room it can.** A scroll down the wall slides the top bar and the search row out of the way, and a scroll back up returns them. The dock stays.
+- **Posters** fill the width in columns of at least 132dp when Roomy, which is seven across on the theater's tablet, and 108dp otherwise.
 - **Typing** hides the dock, and the top bar too when Sideways.
 - **Lists melt** away over 14dp at their top and bottom instead of being cut off.
 
@@ -247,7 +248,7 @@ Posters drift past a dark vignette with a slowly wandering clock. While somethin
 
 ### Do:
 - **Do** build on `Pressable`, `PillButton`, `Chip`, `Heading`, `Label` and `Detail` before drawing something new.
-- **Do** keep anything pressed at least 48dp tall, and 56dp when Roomy.
+- **Do** keep anything pressed at least 48dp tall.
 - **Do** check every screen Sideways and Roomy.
 - **Do** give every control a name, and a selected or on state where it has one.
 - **Do** tie new motion to something real, such as the volume, the lights or how far in the film is.

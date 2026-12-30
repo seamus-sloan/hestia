@@ -1,10 +1,12 @@
 package com.sloan.hestia.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -36,16 +38,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -61,6 +69,7 @@ import com.sloan.hestia.gear.Tv
 import com.sloan.hestia.gear.pictureLabel
 import com.sloan.hestia.gear.setLight
 import com.sloan.hestia.picture
+import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
@@ -98,6 +107,31 @@ internal fun rememberClock(): String {
         }
     }
     return text
+}
+
+/** Whether the bars above a wall of posters are out of its way. A scroll down the wall tucks them away, and a scroll back up returns them. */
+internal class Tuck : NestedScrollConnection {
+    var away by mutableStateOf(false)
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (consumed.y < 0) away = true else if (consumed.y > 0 || available.y > 0) away = false
+        return Offset.Zero
+    }
+}
+
+/** Holds a bar and the [gap] below it, and slides both up and out of sight while [tuck] says so. */
+@Composable
+internal fun Tucked(tuck: Tuck, gap: Dp, bar: @Composable BoxScope.() -> Unit) {
+    val away by animateFloatAsState(if (tuck.away) 1f else 0f, label = "tuck")
+    Box(
+        Modifier.clipToBounds().layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            val full = placeable.height + gap.roundToPx()
+            val shown = (full * (1 - away)).roundToInt()
+            layout(placeable.width, shown) { placeable.place(0, shown - full) }
+        },
+        content = bar,
+    )
 }
 
 /** The room, and in the theater its lights, the volume where it fits, and what's playing unless that fills the page. */
@@ -285,7 +319,7 @@ private val Page.icon: ImageVector
 internal fun Dock(pages: List<Page>, current: Page, goTo: (Page) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) {
     val beside = maxWidth >= 860.dp
     Row(
-        Modifier.fillMaxWidth().height(LocalSpace.current.bar + 12.dp).clip(CircleShape).background(Hearth.Well).padding(6.dp),
+        Modifier.fillMaxWidth().height(LocalSpace.current.bar + 4.dp).clip(CircleShape).background(Hearth.Well).padding(4.dp),
     ) {
         pages.forEach { page ->
             Pressable(
@@ -297,8 +331,8 @@ internal fun Dock(pages: List<Page>, current: Page, goTo: (Page) -> Unit) = BoxW
             ) {
                 if (beside) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Glyph(page.icon, null, 23.dp)
-                        Label(page.name, size = 16.sp)
+                        Glyph(page.icon, null, 21.dp)
+                        Label(page.name, size = 15.sp)
                     }
                 } else {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {

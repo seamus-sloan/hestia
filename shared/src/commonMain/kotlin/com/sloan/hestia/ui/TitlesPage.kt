@@ -32,6 +32,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -55,9 +56,9 @@ private val Order.label
         Order.Shortest -> "Shortest"
     }
 
-/** One shelf of the library as a wall of posters. [titles] is null until the shelf loads. */
+/** One shelf of the library as a wall of posters. [titles] is null until the shelf loads. Scrolling the wall moves the bars above it through [tuck]. */
 @Composable
-internal fun TitlesPage(shelf: Shelf, titles: List<Title>?, posterUrl: (String) -> String, onOpen: (Title) -> Unit) {
+internal fun TitlesPage(shelf: Shelf, titles: List<Title>?, posterUrl: (String) -> String, tuck: Tuck, onOpen: (Title) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     var genre by rememberSaveable { mutableStateOf<String?>(null) }
     var order by rememberSaveable { mutableStateOf(Order.Newest) }
@@ -70,15 +71,17 @@ internal fun TitlesPage(shelf: Shelf, titles: List<Title>?, posterUrl: (String) 
             val found = remember(titles, text, genre, order) { titles.browse(text, genre, order) }
             val scope = rememberCoroutineScope()
             LaunchedEffect(wall) { snapshotFlow { Triple(text, genre, order) }.drop(1).collect { wall.scrollToItem(0) } }
-            Column(verticalArrangement = Arrangement.spacedBy(LocalSpace.current.gap)) {
-                Tools(text, { text = it }, "Search ${shelf.name.lowercase()}") {
-                    Order.entries.filter { it != Order.Shortest || shelf == Shelf.Movies }
-                        .forEach { Chip(it.label, it == order) { order = it } }
-                    remember(titles) { titles.topGenres(GENRES) }.forEach { Chip(it, it == genre) { genre = if (genre == it) null else it } }
+            Column {
+                Tucked(tuck, LocalSpace.current.gap) {
+                    Tools(text, { text = it }, "Search ${shelf.name.lowercase()}") {
+                        Order.entries.filter { it != Order.Shortest || shelf == Shelf.Movies }
+                            .forEach { Chip(it.label, it == order) { order = it } }
+                        remember(titles) { titles.topGenres(GENRES) }.forEach { Chip(it, it == genre) { genre = if (genre == it) null else it } }
+                    }
                 }
                 if (found.isEmpty()) Message("Nothing matches. Try fewer letters or another genre.")
                 else Row(Modifier.weight(1f)) {
-                    PosterWall(Modifier.weight(1f), wall) {
+                    PosterWall(Modifier.weight(1f).nestedScroll(tuck), wall) {
                         items(found, key = Title::id) { TitlePoster(it, posterUrl(it.id)) { onOpen(it) } }
                     }
                     if (order == Order.AToZ && LocalSpace.current != Space.Sideways) {
@@ -100,21 +103,22 @@ internal fun Tools(text: String, onText: (String) -> Unit, hint: String, choices
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { choices() }
     }
 
-/** Posters side by side, about six across on a tablet and more on a phone. */
+/** Posters side by side, seven across on the theater's tablet. */
 @Composable
 internal fun PosterWall(
     modifier: Modifier,
     state: LazyGridState,
     content: LazyGridScope.() -> Unit,
 ) {
-    val space = LocalSpace.current
+    val roomy = LocalSpace.current == Space.Roomy
+    val gap = if (roomy) 12.dp else 8.dp
     LazyVerticalGrid(
-        GridCells.Adaptive(minSize = if (space == Space.Roomy) 165.dp else 108.dp),
+        GridCells.Adaptive(minSize = if (roomy) 132.dp else 108.dp),
         modifier.fillMaxSize().melting(),
         state,
         contentPadding = PaddingValues(vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(space.gap),
-        horizontalArrangement = Arrangement.spacedBy(space.gap),
+        verticalArrangement = Arrangement.spacedBy(gap),
+        horizontalArrangement = Arrangement.spacedBy(gap),
         content = content,
     )
 }

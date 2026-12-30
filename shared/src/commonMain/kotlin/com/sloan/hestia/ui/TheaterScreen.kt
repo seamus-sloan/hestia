@@ -78,7 +78,7 @@ internal val Room.pages get() = if (tv == null) listOf(Page.Lights) else Page.en
 /** How much room the screen gives: a phone or a tablet, both on their side. */
 internal enum class Space(val margin: Dp, val gap: Dp, val bar: Dp) {
     Sideways(margin = 14.dp, gap = 8.dp, bar = 48.dp),
-    Roomy(margin = 40.dp, gap = 16.dp, bar = 56.dp),
+    Roomy(margin = 40.dp, gap = 16.dp, bar = 48.dp),
 }
 
 private val TrailSaver = Saver<List<Stop>, String>(save = { Json.encodeToString(it) }, restore = { Json.decodeFromString(it) })
@@ -204,14 +204,15 @@ internal fun TheaterScreen(
                     hidden,
                 )
                 val place = if (trail.isEmpty()) Place(page, trail) else Place(null, trail)
-                Frame(room, goToRoom, state, viewModel, volume, state.local.pageOf(trail) ?: page, place, onScreen, ::goTo, signIn) { shown ->
+                val tuck = remember(place) { Tuck() }
+                Frame(room, goToRoom, state, viewModel, volume, state.local.pageOf(trail) ?: page, place, tuck, onScreen, ::goTo, signIn) { shown ->
                     places.SaveableStateProvider(shown.toString()) {
                         when (shown.page) {
                             null -> StopPage(shown.trail, state.local, viewModel, aboutViewModel, { open(it) }, { open(it) }) { follow(trail.dropLast(1)) }
                             Page.Home -> HomePage(state, viewModel, ::goTo)
                             Page.Movies, Page.Shows, Page.Anime -> {
                                 val shelf = Shelf.valueOf(shown.page.name)
-                                TitlesPage(shelf, state.local.shelves[shelf], viewModel::posterUrl) { goTo(shown.page, it.id) }
+                                TitlesPage(shelf, state.local.shelves[shelf], viewModel::posterUrl, tuck) { goTo(shown.page, it.id) }
                             }
                             Page.YouTube -> youTube { video ->
                                 viewModel.play(video)
@@ -269,6 +270,7 @@ private fun Frame(
     volume: DialState,
     page: Page,
     place: Place,
+    tuck: Tuck,
     onScreen: OnScreen?,
     goTo: (Page) -> Unit,
     signIn: SignInAgain,
@@ -276,14 +278,15 @@ private fun Frame(
 ) {
     val space = LocalSpace.current
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = space.margin, vertical = space.gap),
-        Arrangement.spacedBy(space.gap),
-    ) {
-        if (!typing || space != Space.Sideways) TopBar(room, goToRoom, state, viewModel, volume, onScreen.takeIf { page != Page.Remote }) { goTo(Page.Remote) }
-        Status(state, viewModel::dismissProblem, signIn)
-        Crossfade(place, Modifier.weight(1f), tween(180), label = "page", content = content)
-        if (room.tv != null && state.local.busyWith == null && state.youTube is YouTube.WhoIsWatching) WhoIsWatching(viewModel::press)
-        if (!typing && room.pages.size > 1) Dock(room.pages, page) { goTo(it) }
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = space.margin, vertical = space.gap)) {
+        if (!typing || space != Space.Sideways) {
+            Tucked(tuck, space.gap) { TopBar(room, goToRoom, state, viewModel, volume, onScreen.takeIf { page != Page.Remote }) { goTo(Page.Remote) } }
+        }
+        Column(Modifier.weight(1f), Arrangement.spacedBy(space.gap)) {
+            Status(state, viewModel::dismissProblem, signIn)
+            Crossfade(place, Modifier.weight(1f), tween(180), label = "page", content = content)
+            if (room.tv != null && state.local.busyWith == null && state.youTube is YouTube.WhoIsWatching) WhoIsWatching(viewModel::press)
+            if (!typing && room.pages.size > 1) Dock(room.pages, page) { goTo(it) }
+        }
     }
 }
