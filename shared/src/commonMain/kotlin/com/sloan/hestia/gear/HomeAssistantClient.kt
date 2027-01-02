@@ -113,18 +113,6 @@ class HomeAssistantClient(
         }
     }
 
-    /** Returns what any device has saved under [key], or null when there is nothing. */
-    suspend fun load(key: String): JsonElement? =
-        ask("frontend/get_system_data") { put("key", key) }?.jsonObject?.get("value").takeIf { it != JsonNull }
-
-    /** Saves [value] under [key] for every device. */
-    suspend fun save(key: String, value: JsonElement) {
-        ask("frontend/set_system_data") {
-            put("key", key)
-            put("value", value)
-        }
-    }
-
     /** Sends a message of [type] and returns its result, or throws [GearException]. */
     private suspend fun ask(type: String, body: JsonObjectBuilder.() -> Unit): JsonElement? {
         val answer = CompletableDeferred<JsonObject>()

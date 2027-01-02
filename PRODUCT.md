@@ -21,7 +21,7 @@ Hestia runs the whole theater from one place: it wakes the projector, sets the r
 ## Positioning
 
 - **The evening is the unit, not the device.** Picking a film wakes the projector, switches every input and starts it. No screen is about a single box.
-- **It talks straight to the home's own servers.** There is no Hestia account and no Hestia server. Only YouTube, posters from TMDB and filming locations from Wikidata come from outside.
+- **It talks straight to the home's own servers.** There is no Hestia account and no Hestia server. Only YouTube, posters and the household's scores at TMDB, and filming locations from Wikidata come from outside.
 
 ## Operating Context
 
@@ -42,7 +42,7 @@ Hestia runs the whole theater from one place: it wakes the projector, sets the r
 - **A title's page** shows its scores, its cast with their age when it came out, more like it, and where it was filmed, whether or not the library has it. For the library, the cast, birthdays and lookalikes come from Jellyfin. Everything else comes from Seerr. Shows have no IMDb score, because Seerr has none, and Wikidata knows where only about half of the library was filmed. What a source doesn't know is left out.
 - **A shelf gives its posters the room.** Scrolling down a wall of posters slides the top bar and the search row out of the way, and scrolling back up returns them. The theater's tablet shows seven posters across.
 - **Holding a poster, an episode or something in "Continue watching"** offers to mark it as watched, or to undo that. A show counts with every episode of it. It is the signed-in Jellyfin user's history. Watched posters have a check.
-- **The household's score:** when a movie ends, Hestia asks for one score in stars out of ten, half a star at a time. The household settles on it out loud, and Hestia only notes it down. A movie's page shows it beside the critics' scores, where a tap changes it, and offers to rate a movie that has none. Home Assistant keeps the scores, so every device shows the same ones. Jellyfin doesn't get them: its own score is one person's, and its apps don't show it.
+- **The household's score:** when a movie ends, Hestia asks for one score in stars out of ten, half a star at a time. The household settles on it out loud, and Hestia only notes it down. The page of a movie or a show has it beside the critics' scores, where a tap changes it, and offers to rate one that has none, whether or not the library has it. A show gets one score for all of it. Rated, on the Seerr page, lists everything scored, the best first. One TMDB account keeps the scores, so every device shows the same ones, and TMDB's own site lists and changes them too. A score given there shows here within ten minutes. Jellyfin doesn't get them: its own score is one person's, it only covers what the library has, and its apps don't show it. Built without a TMDB account, the app has no scores.
 - **A person's page** shows their life, what else the library has them in, what they were in within a year of the title it was opened from, and the movies the library lacks. No source has filming dates, so their age when filming counts on a year before the release and says "about".
 - **Titles and people lead to each other** as far as anyone taps, and Back retraces it. The dock follows along: a title in the library opens on its shelf, and one that isn't opens on the Seerr page, where it can be requested.
 - **IMDb's own pages** for titles, trivia, filming locations and actors open outside Hestia.
@@ -54,7 +54,7 @@ Hestia runs the whole theater from one place: it wakes the projector, sets the r
 - **The theater's lights follow the film,** whichever remote started it. They fade out over 20 seconds when a movie or an episode starts, and fade back to how they were when the credits start, or to 20% if they were off. A series stays dark from one episode to the next, and its lights return after the last one, or 20 seconds after it stops. Lights someone turns on during the film stay as they are, and so does the Bar. This needs Hestia open on some device.
 - **Where the credits start** comes from Jellyfin: from a plugin that finds them, or from the names of the chapters. When neither knows, the lights wait until the movie stops.
 - **The sound track,** such as another language or 5.1 instead of 7.1, is picked beside the captions when there is more than one. The Living room's TV can't be told to change it.
-- **The picture mode** is beside the volume in the Theater and the Bedroom. The bedroom's TV offers Filmmaker, Movie, Standard and Dynamic. The projector's choices follow what is playing, and differ between Dolby Vision, HDR and the rest.
+- **The picture mode** is beside the volume in the Theater and the Bedroom. The bedroom's TV offers Filmmaker, Movie, Standard and Dynamic. The projector's choices follow what is playing, and differ between Dolby Vision, HDR and the rest. Its menu starts with its brightness, which goes low enough to sleep under.
 - **The volume has a ceiling** in each room (`Tv.maxVolume`), whatever the finger does.
 - **An Android device's volume buttons** turn the theater's volume while the app is open there and the receiver is on. iOS has no way to do this.
 - **A finger wins over the device for two seconds,** so a dial never jumps back while the receiver catches up.

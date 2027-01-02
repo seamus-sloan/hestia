@@ -7,6 +7,8 @@ import com.sloan.hestia.gear.Tv
 import com.sloan.hestia.gear.TvPicture
 import com.sloan.hestia.gear.uncheckedHttp
 import com.sloan.hestia.library.JellyfinClient
+import com.sloan.hestia.requests.TMDB
+import com.sloan.hestia.requests.TmdbClient
 import com.sloan.hestia.youtube.Person
 import io.ktor.client.HttpClient
 import kotlinx.serialization.Serializable
@@ -49,7 +51,8 @@ class CredentialStore(private val read: () -> String?, private val write: (Strin
 class Services(http: HttpClient, homeAssistantToken: String, jellyfinToken: String, val tv: Tv = Tv.Theater) {
     val home = HomeAssistantClient(http, HOME_ASSISTANT, homeAssistantToken)
     val jellyfin = JellyfinClient(http, JELLYFIN, jellyfinToken, tv.jellyfinName, controllable = tv != Tv.LivingRoom)
-    val verdicts = Verdicts(home)
+    /** Where the household's scores are kept, or null when the app was built without a TMDB account. */
+    val scores = if (Env.TMDB_TOKEN.isNotEmpty() && Env.TMDB_SESSION.isNotEmpty()) TmdbClient(http, TMDB, Env.TMDB_TOKEN, Env.TMDB_SESSION) else null
     val picture = if (tv == Tv.Bedroom && Env.BEDROOM_TV_TOKEN.isNotEmpty()) {
         TvPicture(uncheckedHttp(), "${Env.BEDROOM_TV_URL.replaceFirst("http:", "https:")}:1516", Env.BEDROOM_TV_TOKEN)
     } else null

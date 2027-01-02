@@ -59,6 +59,8 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.sloan.hestia.TheaterState
 import com.sloan.hestia.TheaterViewModel
+import com.sloan.hestia.brightness
+import com.sloan.hestia.gear.Brightness
 import com.sloan.hestia.gear.Key
 import com.sloan.hestia.gear.Lights
 import com.sloan.hestia.gear.Link
@@ -68,6 +70,7 @@ import com.sloan.hestia.gear.Room
 import com.sloan.hestia.gear.Tv
 import com.sloan.hestia.gear.pictureLabel
 import com.sloan.hestia.gear.setLight
+import com.sloan.hestia.gear.setProjectorBrightness
 import com.sloan.hestia.picture
 import kotlin.math.roundToInt
 import kotlin.time.Clock
@@ -161,7 +164,7 @@ internal fun TopBar(
             Box(Modifier.weight(1f)) { if (notice != null) NoticePill(notice) else if (onScreen != null) PlayingPill(onScreen, openPlaying) }
             RoomMenu(room, goToRoom)
             if (room.tv != null && room.tv != Tv.LivingRoom) {
-                PictureMenu(state, viewModel::setPicture)
+                PictureMenu(state, viewModel::setPicture) { viewModel.turnDial(setProjectorBrightness(it)) }
                 VolumePill(state, viewModel, volume)
             }
         }
@@ -226,7 +229,7 @@ internal fun RoomMenu(current: Room, onSelect: (Room) -> Unit) = MenuButton(
 
 /** How the room's screen shows its picture. It stays in place while there is nothing to pick, and says why. */
 @Composable
-internal fun PictureMenu(state: TheaterState, onSelect: (String) -> Unit) {
+internal fun PictureMenu(state: TheaterState, onSelect: (String) -> Unit, onBrightness: (Int) -> Unit) {
     val picture = state.picture
     MenuButton(
         button = { open ->
@@ -240,12 +243,24 @@ internal fun PictureMenu(state: TheaterState, onSelect: (String) -> Unit) {
             val why = if (state.mode == Mode.Off) "Turn it on to change the picture" else "No picture modes right now"
             Detail(why, Modifier.padding(horizontal = 20.dp, vertical = 14.dp))
         }
+        // First, so a phone shows it without a scroll past the modes.
+        state.brightness?.let { BrightnessDial(it, onBrightness) }
         picture?.choices?.forEach { choice ->
             MenuChoice(pictureLabel(choice), selected = choice == picture.mode) {
                 close()
                 onSelect(choice)
             }
         }
+    }
+}
+
+/** The projector's own brightness, which goes low enough to sleep under. */
+@Composable
+private fun BrightnessDial(brightness: Brightness, onChange: (Int) -> Unit) {
+    val dial = rememberDialState(brightness.level, brightness.most, onChange)
+    Column(Modifier.width(240.dp).padding(horizontal = 20.dp, vertical = 8.dp)) {
+        Detail("Brightness ${dial.shown}")
+        Slider("Brightness", dial, brightness.most)
     }
 }
 

@@ -85,6 +85,7 @@ internal fun Scores(ratings: Ratings, imdbId: String?, rest: Color = Hearth.Well
             }
         }
         ratings.imdb?.let { Score("IMDb", it.toString(), imdbId?.let { "$IMDB/title/$it" }) }
+        ratings.tmdb?.let { Score("TMDB", scoreText(it), ratings.tmdbUrl) }
         ratings.critics?.let { Score("Rotten Tomatoes", "$it%", ratings.tomatoesUrl) }
         ratings.audience?.let { Score("Audience", "$it%", ratings.tomatoesUrl) }
     }

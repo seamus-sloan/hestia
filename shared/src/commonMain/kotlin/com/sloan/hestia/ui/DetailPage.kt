@@ -40,6 +40,7 @@ import com.sloan.hestia.library.Episode
 import com.sloan.hestia.library.Title
 import com.sloan.hestia.library.next
 import com.sloan.hestia.requests.Ratings
+import com.sloan.hestia.requests.withTmdb
 import com.sloan.hestia.requests.Wanted
 import kotlin.time.Duration
 
@@ -48,6 +49,7 @@ import kotlin.time.Duration
 internal fun MoviePage(
     movie: Title,
     score: Double?,
+    onRate: (() -> Unit)?,
     library: List<Title>,
     viewModel: TheaterViewModel,
     about: AboutState,
@@ -64,16 +66,18 @@ internal fun MoviePage(
         actions = {
             PillButton(if (movie.resumeAt.isPositive()) "Resume" else "Play", { viewModel.play(movie) }, Icons.Play)
             movie.trailer?.let { PillButton("Trailer", { viewModel.playTrailer(movie.name, it) }, lit = false) }
-            if (score == null) PillButton("Rate", { viewModel.judge(movie) }, Icons.Star, lit = false)
+            if (score == null && onRate != null) PillButton("Rate", onRate, Icons.Star, lit = false)
         },
-        praise = { Praise(stop, about, score) { viewModel.judge(movie) } },
+        praise = { Praise(stop, about, score, onRate) },
     ) { AboutTitle(stop, about, onOpen) { Similar(stop, about, library, viewModel::posterUrl, onOpen) } }
 }
 
-/** One title from outside the library, which can be requested, and what is known about it. */
+/** One title from outside the library, which can be requested and given a [score], and what is known about it. */
 @Composable
 internal fun RequestPage(
     stop: Stop.Request,
+    score: Double?,
+    onRate: ((Wanted) -> Unit)?,
     viewModel: TheaterViewModel,
     about: AboutState,
     onRequest: (Wanted) -> Unit,
@@ -94,16 +98,20 @@ internal fun RequestPage(
             if (label != null) Label(label, Modifier.align(Alignment.CenterVertically), size = 19.sp, maxLines = 2)
             else PillButton(if (wanted.isSeries) "Request every season" else "Request", { onRequest(wanted) }, Icons.Plus)
             details?.trailer?.let { PillButton("Trailer", { viewModel.playTrailer(wanted.name, it) }, lit = false) }
+            if (score == null && onRate != null) PillButton("Rate", { onRate(wanted) }, Icons.Star, lit = false)
         },
-        praise = { Praise(stop, about) },
+        praise = { Praise(stop, about, score, onRate?.let { { it(wanted) } }) },
     ) { AboutTitle(stop, about, onOpen) { Strip("More like this", about.alike[stop].orEmpty()) { WantedTile(it, onWanted = onWanted) } } }
 }
 
+/** How a title was received, by TMDB's own visitors too. */
+private fun AboutState.reception(stop: Stop) = (ratings[stop] ?: Ratings()).withTmdb(details[stop])
+
 /** Who made it, how it was received, by the household too when it gave a score of its [own], and its tagline. */
 @Composable
-private fun Praise(stop: Stop, about: AboutState, own: Double? = null, onOwn: () -> Unit = {}) {
+private fun Praise(stop: Stop, about: AboutState, own: Double?, onOwn: (() -> Unit)?) {
     Makers(stop, about)
-    Scores(about.ratings[stop] ?: Ratings(), about.titles[stop]?.imdbId, ours = own, onOurs = onOwn)
+    Scores(about.reception(stop), about.titles[stop]?.imdbId, ours = own, onOurs = onOwn ?: {})
     about.titles[stop]?.tagline?.let { Label(it, maxLines = 2) }
 }
 
@@ -111,6 +119,8 @@ private fun Praise(stop: Stop, about: AboutState, own: Double? = null, onOwn: ()
 @Composable
 internal fun SeriesPage(
     series: Title,
+    score: Double?,
+    onRate: (() -> Unit)?,
     episodes: List<Episode>?,
     library: List<Title>,
     viewModel: TheaterViewModel,
@@ -137,13 +147,14 @@ internal fun SeriesPage(
                 Arrangement.spacedBy(8.dp),
             ) {
                 Words(series.name, series.facts(about), series.overview, storyLines = if (roomy) 2 else 3, {
-                    about.ratings[stop]?.let { Scores(it, about.titles[stop]?.imdbId, rest = Hearth.Raised) }
+                    Scores(about.reception(stop), about.titles[stop]?.imdbId, rest = Hearth.Raised, ours = score, onOurs = onRate ?: {})
                 }) {
                     next?.let {
                         val verb = if (it.resumeAt.isPositive()) "Resume" else "Play"
                         PillButton("$verb ${it.label}", { viewModel.play(series, it) }, Icons.Play)
                     }
                     series.trailer?.let { PillButton("Trailer", { viewModel.playTrailer(series.name, it) }, lit = false) }
+                    if (score == null && onRate != null) PillButton("Rate", onRate, Icons.Star, lit = false)
                 }
             }
         }

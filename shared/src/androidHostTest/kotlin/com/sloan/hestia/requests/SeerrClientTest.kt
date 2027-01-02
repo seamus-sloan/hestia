@@ -92,7 +92,7 @@ class SeerrClientTest : DescribeSpec({
         it("returns a movie with its cast and director") {
             answer(
                 """{"id":617,"title":"Wild Things","releaseDate":"1998-03-20","overview":"Schemes.","posterPath":"/w.jpg","backdropPath":null,
-                    "mediaInfo":null,"tagline":"Play with them.","runtime":108,"genres":[{"id":53,"name":"Thriller"}],"externalIds":{"imdbId":"tt0120890"},
+                    "mediaInfo":null,"tagline":"Play with them.","runtime":108,"voteAverage":6.532,"genres":[{"id":53,"name":"Thriller"}],"externalIds":{"imdbId":"tt0120890"},
                     "relatedVideos":[{"type":"Teaser","url":"https://youtu.be/a"},{"type":"Trailer","url":"https://youtu.be/b"}],
                     "releases":{"results":[{"iso_3166_1":"DE","release_dates":[{"certification":"16"}]},
                         {"iso_3166_1":"US","release_dates":[{"certification":""},{"certification":"R"}]}]},
@@ -114,12 +114,13 @@ class SeerrClientTest : DescribeSpec({
                 genres = listOf("Thriller"),
                 length = 108.minutes,
                 trailer = "https://youtu.be/b",
+                tmdbScore = 6.5,
             )
         }
 
         it("returns a show with who created it") {
             answer(
-                """{"id":95396,"name":"Severance","firstAirDate":"","createdBy":[{"name":"Dan Erickson"}],"runtime":null,
+                """{"id":95396,"name":"Severance","firstAirDate":"","createdBy":[{"name":"Dan Erickson"}],"runtime":null,"voteAverage":0,
                     "contentRatings":{"results":[{"iso_3166_1":"US","rating":"TV-MA"}]},"credits":{"crew":[{"name":"Someone","job":"Director"}]}}""",
             )
 

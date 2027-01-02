@@ -1,10 +1,12 @@
 package com.sloan.hestia.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import com.sloan.hestia.Env
 import com.sloan.hestia.TheaterState
 import com.sloan.hestia.gear.Entity
@@ -21,10 +23,14 @@ import org.robolectric.RobolectricTestRunner
 class PictureMenuTest {
     @get:Rule val compose = createComposeRule()
     private val picked = mutableListOf<String>()
+    private val dimmedTo = mutableListOf<Int>()
 
-    private fun show(state: String, vararg options: String) {
-        val projector = Entity(state, JsonObject(mapOf("options" to JsonArray(options.map(::JsonPrimitive)))))
-        compose.setContent { PictureMenu(TheaterState(entities = mapOf(Env.PROJECTOR_PICTURE to projector))) { picked += it } }
+    private fun show(state: String, vararg options: String, laser: String = "unavailable") {
+        val entities = mapOf(
+            Env.PROJECTOR_PICTURE to Entity(state, JsonObject(mapOf("options" to JsonArray(options.map(::JsonPrimitive))))),
+            Env.PROJECTOR_BRIGHTNESS to Entity(laser, JsonObject(mapOf("max" to JsonPrimitive(10)))),
+        )
+        compose.setContent { PictureMenu(TheaterState(entities = entities), { picked += it }) { dimmedTo += it } }
     }
 
     @Test
@@ -33,6 +39,14 @@ class PictureMenuTest {
         compose.onNodeWithContentDescription("Picture, Standard").performClick()
         compose.onNodeWithText("Filmmaker").performClick()
         compose.runOnIdle { picked shouldBe listOf("FILMMAKER MODE") }
+    }
+
+    @Test
+    fun `dims the projector from its brightness slider`() {
+        show("Standard", "Standard", laser = "8")
+        compose.onNodeWithContentDescription("Picture, Standard").performClick()
+        compose.onNodeWithContentDescription("Brightness").performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        compose.runOnIdle { dimmedTo shouldBe listOf(0) }
     }
 
     @Test

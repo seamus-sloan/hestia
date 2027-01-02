@@ -1,5 +1,6 @@
 package com.sloan.hestia.requests
 
+import com.sloan.hestia.library.About
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.datetime.LocalDate
@@ -14,8 +15,29 @@ private fun credit(
 
 private fun List<Credit>.ids() = map { it.wanted.tmdbId }
 
+private fun details(isSeries: Boolean, tmdbScore: Double?) = WantedDetails(
+    Wanted(617, isSeries, "Wild Things", 1998, "", null, null, Availability.Missing),
+    About(),
+    tmdbScore = tmdbScore,
+)
+
 class CreditTest : DescribeSpec({
     val release = LocalDate(1997, 12, 12)
+
+    describe("withTmdb") {
+        it("adds TMDB's score and the movie's page there") {
+            Ratings(imdb = 6.6).withTmdb(details(isSeries = false, tmdbScore = 6.5)) shouldBe
+                Ratings(imdb = 6.6, tmdb = 6.5, tmdbUrl = "https://www.themoviedb.org/movie/617")
+        }
+
+        it("links a show to its own page") {
+            Ratings().withTmdb(details(isSeries = true, tmdbScore = 8.4)).tmdbUrl shouldBe "https://www.themoviedb.org/tv/617"
+        }
+
+        it("stays as it is when TMDB has no score") {
+            Ratings(imdb = 6.6).withTmdb(details(isSeries = false, tmdbScore = null)) shouldBe Ratings(imdb = 6.6)
+        }
+    }
 
     describe("around") {
         it("keeps what came out within a year either way in order") {

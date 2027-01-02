@@ -4,9 +4,9 @@ Runs a home theater from a tablet or phone: the projector, the receiver, the lig
 
 - **Home:** carry on with what you were watching, or let it surprise you.
 - **Movies, Shows and Anime:** your Jellyfin libraries as a wall of posters, played on the projector.
-- **Cast and more:** who is in it and how old they were, scores from IMDb and Rotten Tomatoes, where it was filmed, and what else you have with the same people. While something plays, "Who's in this?" on Remote opens it.
+- **Cast and more:** who is in it and how old they were, scores from IMDb, TMDB and Rotten Tomatoes, where it was filmed, and what else you have with the same people. While something plays, "Who's in this?" on Remote opens it.
 - **Movie theater lights:** they fade out when a film starts and come back with the credits.
-- **Your score:** after a movie, ten stars to give it, shown on its page from then on.
+- **Your score:** ten stars for any movie or show, owned or not, asked for after a movie and kept in a TMDB account of yours.
 - **YouTube:** new videos from your subscriptions, and search.
 - **Seerr:** look into and request what the library doesn't have yet.
 - **Remote:** the room's remote, with buttons for Jellyfin, YouTube and Crunchyroll. When something starts it opens by itself, with the film and its controls beside the pad, including captions and the sound track.
@@ -66,6 +66,12 @@ The simulator only reaches the servers once macOS allows it under System Setting
 - **Jellyfin:** approve the code the app shows, under Quick Connect.
 - **Seerr:** nothing to do. The app approves Seerr's own Quick Connect code with its Jellyfin sign-in.
 - **YouTube:** optional. Create an OAuth client for "TVs and Limited Input devices" in a Google Cloud project, put it in `.env`, and rebuild. Google asks for a public home page and privacy policy, which are the two pages in `site/`.
+- **TMDB:** optional, for your scores. Make an account for the household, and under Settings > API ask for a key. Put its "API Read Access Token" in `.env` as `TMDB_TOKEN`. Then, with that token as `$TOKEN`:
+  1. `curl -H "Authorization: Bearer $TOKEN" https://api.themoviedb.org/3/authentication/token/new` gives a `request_token`.
+  2. Signed in to TMDB as that account, open `https://www.themoviedb.org/authenticate/<request_token>` and approve it.
+  3. `curl -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"request_token":"<request_token>"}' https://api.themoviedb.org/3/authentication/session/new` gives the `session_id` for `TMDB_SESSION`.
+
+  Both are built into the app, so anyone who has the app file can change that account's scores. Give the app only to people you would give the account to.
 
 ## Working on it
 

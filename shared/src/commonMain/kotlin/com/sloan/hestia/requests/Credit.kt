@@ -7,8 +7,22 @@ import kotlinx.datetime.plus
 
 private const val MOST = 12
 
-/** What the critics and the audience made of a title. IMDb's score is out of 10, the others are percentages. */
-data class Ratings(val imdb: Double? = null, val critics: Int? = null, val audience: Int? = null, val tomatoesUrl: String? = null)
+/** What the critics and the audience made of a title. IMDb's and TMDB's scores are out of 10, the others are percentages. */
+data class Ratings(
+    val imdb: Double? = null,
+    val critics: Int? = null,
+    val audience: Int? = null,
+    val tomatoesUrl: String? = null,
+    val tmdb: Double? = null,
+    val tmdbUrl: String? = null,
+)
+
+/** Adds the score TMDB's own visitors gave, which comes with a title's [details]. */
+fun Ratings.withTmdb(details: WantedDetails?): Ratings {
+    val score = details?.tmdbScore ?: return this
+    val kind = if (details.wanted.isSeries) "tv" else "movie"
+    return copy(tmdb = score, tmdbUrl = "https://www.themoviedb.org/$kind/${details.wanted.tmdbId}")
+}
 
 /** An actor's part in something, whether or not the library has it. */
 data class Credit(val wanted: Wanted, val role: String, val released: LocalDate, val popularity: Double)

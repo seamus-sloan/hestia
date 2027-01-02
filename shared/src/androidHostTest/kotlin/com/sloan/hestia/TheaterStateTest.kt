@@ -2,11 +2,17 @@ package com.sloan.hestia
 
 import com.sloan.hestia.gear.Entity
 import com.sloan.hestia.gear.PROJECTOR_CAST
+import com.sloan.hestia.gear.Brightness
 import com.sloan.hestia.gear.Picture
 import com.sloan.hestia.gear.PictureMode
 import com.sloan.hestia.gear.Tv
 import com.sloan.hestia.library.NowPlaying
 import com.sloan.hestia.library.Player
+import com.sloan.hestia.library.Shelf
+import com.sloan.hestia.library.Title
+import com.sloan.hestia.requests.Availability
+import com.sloan.hestia.requests.Wanted
+import com.sloan.hestia.requests.stop
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.serialization.json.JsonArray
@@ -67,6 +73,39 @@ class TheaterStateTest : DescribeSpec({
         it("follows the bedroom's own TV") {
             val state = TheaterState(entities = projector("Standard", modes), local = LocalState(picture = PictureMode.Movie), tv = Tv.Bedroom)
             state.picture shouldBe Picture("Movie", listOf("Filmmaker", "Movie", "Standard", "Dynamic"))
+        }
+    }
+
+    describe("rated") {
+        fun verdict(tmdbId: Int, score: Double) =
+            Verdict(Wanted(tmdbId, false, "Movie $tmdbId", null, "", null, null, Availability.Missing), score)
+        fun scored(vararg verdicts: Verdict) = verdicts.associateBy { it.wanted.stop }
+
+        it("lists the best first") {
+            LocalState(verdicts = scored(verdict(1, 6.0), verdict(2, 9.5))).rated.map { it.wanted.tmdbId } shouldBe listOf(2, 1)
+        }
+
+        it("points at the library's own copy") {
+            val owned = Title("jf-1", "Movie 1", isSeries = false, tmdbId = "1")
+            val local = LocalState(shelves = mapOf(Shelf.Movies to listOf(owned)), verdicts = scored(verdict(1, 6.0)))
+
+            local.rated.single().wanted.libraryId shouldBe "jf-1"
+        }
+    }
+
+    describe("brightness") {
+        fun laser(state: String) = mapOf(Env.PROJECTOR_BRIGHTNESS to Entity(state, JsonObject(mapOf("max" to JsonPrimitive(10)))))
+
+        it("follows the projector's laser") {
+            TheaterState(entities = laser("8.0")).brightness shouldBe Brightness(8, 10)
+        }
+
+        it("is unknown while the projector is off") {
+            TheaterState(entities = laser("unavailable")).brightness shouldBe null
+        }
+
+        it("is unknown away from the theater") {
+            TheaterState(entities = laser("8.0"), tv = Tv.Bedroom).brightness shouldBe null
         }
     }
 })

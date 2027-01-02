@@ -17,6 +17,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.appendPathSegments
 import io.ktor.http.encodeURLParameter
 import kotlin.time.Duration
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.SerialName
@@ -25,8 +26,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-private const val POSTERS = "https://image.tmdb.org/t/p/w342"
-private const val BACKDROPS = "https://image.tmdb.org/t/p/w1280"
+internal const val POSTERS = "https://image.tmdb.org/t/p/w342"
+internal const val BACKDROPS = "https://image.tmdb.org/t/p/w1280"
 
 enum class Availability { Missing, Requested, InLibrary, Blocked }
 
@@ -57,6 +58,8 @@ data class WantedDetails(
     val length: Duration = Duration.ZERO,
     /** Address of a trailer on YouTube. */
     val trailer: String? = null,
+    /** What TMDB's visitors gave it out of ten, once anyone has voted. */
+    val tmdbScore: Double? = null,
 )
 
 /** TMDB's genres for talk shows and news, where actors only visit. */
@@ -65,7 +68,7 @@ private val VISITS = setOf(10767, 10763)
 private const val MOST_CAST = 15
 
 /** TMDB leaves a date it doesn't know empty. */
-private fun date(text: String?) = text?.ifEmpty { null }?.let { LocalDate.parse(it) }
+internal fun date(text: String?) = text?.ifEmpty { null }?.let { LocalDate.parse(it) }
 
 private val TURNED_AWAY = setOf(401, 403)
 
@@ -236,6 +239,7 @@ private class DetailsDto(
     val contentRatings: ByCountryDto = ByCountryDto(),
     val createdBy: List<NamedDto> = emptyList(),
     val credits: CreditsDto = CreditsDto(),
+    val voteAverage: Double = 0.0,
 ) {
     fun toDetails(isSeries: Boolean): WantedDetails {
         val released = date(releaseDate ?: firstAirDate)
@@ -263,6 +267,7 @@ private class DetailsDto(
             genres = genres.map(NamedDto::name),
             length = (runtime ?: 0).minutes,
             trailer = relatedVideos.firstOrNull { it.type == "Trailer" }?.url,
+            tmdbScore = ((voteAverage * 10).roundToInt() / 10.0).takeIf { it > 0 },
         )
     }
 }

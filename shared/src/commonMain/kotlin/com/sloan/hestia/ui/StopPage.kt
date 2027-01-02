@@ -13,7 +13,7 @@ import com.sloan.hestia.LocalState
 import com.sloan.hestia.Stop
 import com.sloan.hestia.TheaterViewModel
 import com.sloan.hestia.requests.Wanted
-import com.sloan.hestia.verdictKey
+import com.sloan.hestia.tmdb
 
 /** The page at the end of a [trail] of taps, about a title or a person. */
 @Composable
@@ -35,12 +35,15 @@ internal fun StopPage(
             val episodeId = local.player?.nowPlaying?.takeIf { it.artId == title.id && title.isSeries }?.itemId
             LaunchedEffect(stop) { aboutViewModel.loadTitle(stop, title.isSeries) }
             LaunchedEffect(episodeId) { episodeId?.let { aboutViewModel.loadEpisode(Stop.Title(it)) } }
-            if (title.isSeries) SeriesPage(title, local.episodes[title.id], library, viewModel, about, episodeId, onOpen, onBack)
-            else MoviePage(title, local.verdicts[title.verdictKey], library, viewModel, about, onOpen, onBack)
+            val score = local.verdicts[title.tmdb]?.score
+            val rate = { viewModel.judge(title) }.takeIf { viewModel.keepsScores && title.tmdb != null }
+            if (title.isSeries) SeriesPage(title, score, rate, local.episodes[title.id], library, viewModel, about, episodeId, onOpen, onBack)
+            else MoviePage(title, score, rate, library, viewModel, about, onOpen, onBack)
         }
         is Stop.Request -> {
             LaunchedEffect(stop) { aboutViewModel.loadRequest(stop) }
-            RequestPage(stop, viewModel, about, aboutViewModel::request, onOpen, onWanted, onBack)
+            val rate = { wanted: Wanted -> viewModel.judge(wanted) }.takeIf { viewModel.keepsScores }
+            RequestPage(stop, local.verdicts[stop]?.score, rate, viewModel, about, aboutViewModel::request, onOpen, onWanted, onBack)
         }
         is Stop.Actor, is Stop.Person -> {
             LaunchedEffect(stop) { aboutViewModel.loadActor(stop) }

@@ -10,6 +10,7 @@ import com.sloan.hestia.gear.Key
 import com.sloan.hestia.gear.Link
 import com.sloan.hestia.gear.Mode
 import com.sloan.hestia.gear.PROJECTOR_CAST
+import com.sloan.hestia.gear.Brightness
 import com.sloan.hestia.gear.Picture
 import com.sloan.hestia.gear.PictureMode
 import com.sloan.hestia.gear.ServiceCall
@@ -19,6 +20,7 @@ import com.sloan.hestia.gear.YouTube
 import com.sloan.hestia.gear.followDial
 import com.sloan.hestia.gear.gap
 import com.sloan.hestia.gear.setProjectorPicture
+import com.sloan.hestia.gear.toBrightness
 import com.sloan.hestia.gear.toPicture
 import com.sloan.hestia.gear.toYouTube
 import com.sloan.hestia.library.Episode
@@ -27,6 +29,9 @@ import com.sloan.hestia.library.NowPlaying
 import com.sloan.hestia.library.Player
 import com.sloan.hestia.library.Shelf
 import com.sloan.hestia.library.Title
+import com.sloan.hestia.requests.TmdbClient
+import com.sloan.hestia.requests.Wanted
+import com.sloan.hestia.requests.stop
 import com.sloan.hestia.library.UpNext
 import com.sloan.hestia.youtube.Video
 import kotlin.time.Clock
@@ -86,6 +91,19 @@ val TheaterState.picture: Picture?
         Tv.LivingRoom -> null
     }
 
+/** Returns how bright the projector is, or null while it is off, doesn't tell, or the room has another screen. */
+val TheaterState.brightness: Brightness?
+    get() = if (tv == Tv.Theater) entities[Env.PROJECTOR_BRIGHTNESS]?.toBrightness() else null
+
+/** Every score, the best first. A title the library has opens there. */
+val LocalState.rated: List<Verdict>
+    get() {
+        val owned = shelves.values.flatten().associateBy { it.tmdb }
+        return verdicts.values.sortedByDescending { it.score }.map { verdict ->
+            owned[verdict.wanted.stop]?.let { verdict.copy(wanted = verdict.wanted.copy(libraryId = it.id)) } ?: verdict
+        }
+    }
+
 /** What a tap would replace what's playing with, if whoever tapped means it. [to] is null when it would turn off. */
 class Switch(val to: String?, val start: () -> Unit)
 
@@ -104,10 +122,10 @@ data class LocalState(
     /** The bedroom TV's picture mode, which Home Assistant doesn't know. */
     val picture: PictureMode? = null,
     val switch: Switch? = null,
-    /** What the household gave its movies out of ten, by [verdictKey]. */
-    val verdicts: Map<String, Double> = emptyMap(),
-    /** The movie to give a score to now. */
-    val judging: Title? = null,
+    /** What the household gave each title it has scored. */
+    val verdicts: Map<Stop.Request, Verdict> = emptyMap(),
+    /** The title to give a score to now. */
+    val judging: Wanted? = null,
     val busyWith: String? = null,
     val problem: String? = null,
     /** Jellyfin no longer takes this device's sign-in. */
@@ -139,11 +157,7 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
             val upNext = services.jellyfin.upNext()
             local.update { it.copy(upNext = upNext) }
         }
-        viewModelScope.launch {
-            services.home.link.collect { link ->
-                if (link == Link.Connected) attempt { services.verdicts.all().let { all -> local.update { it.copy(verdicts = all) } } }
-            }
-        }
+        services.scores?.let { viewModelScope.launch { followVerdicts(it) } }
         viewModelScope.launch { followPlayer() }
         viewModelScope.launch { followEpisode() }
         services.picture?.let { viewModelScope.launch { followPicture(it) } }
@@ -207,15 +221,42 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
         local.update { it.copy(episodes = it.episodes + (seriesId to episodes)) }
     }
 
-    /** Asks for the score of [movie], or stops asking when it is null. */
-    fun judge(movie: Title?) = local.update { it.copy(judging = movie) }
+    /** Whether the app was built with somewhere to keep scores. */
+    val keepsScores get() = services.scores != null
 
-    fun keepVerdict(movie: Title, score: Double) {
+    /** Asks for the score of [title], or stops asking when it is null. */
+    fun judge(title: Wanted?) = local.update { it.copy(judging = title) }
+
+    /** Asks for the score of [title] from the library, when TMDB knows it. */
+    fun judge(title: Title) = judge(title.toWanted(posterUrl(title.id)))
+
+    fun keepVerdict(title: Wanted, score: Double) {
+        val scores = services.scores ?: return
         viewModelScope.launch {
             attempt {
-                val all = services.verdicts.keep(movie.verdictKey, score)
-                local.update { it.copy(verdicts = all, judging = null) }
+                try {
+                    scores.keep(title.stop, score)
+                } catch (_: IOException) {
+                    throw GearException("TMDB didn't keep the score")
+                }
+                local.update { it.copy(verdicts = it.verdicts + (title.stop to Verdict(title, score)), judging = null) }
             }
+        }
+    }
+
+    /**
+     * Reads the scores now, whenever something finishes playing, and every so often. One just given stays until TMDB lists it.
+     * shortcut: a score removed on TMDB's site stays until the app restarts, track recent writes to replace the rest
+     */
+    private suspend fun followVerdicts(scores: TmdbClient) {
+        while (true) {
+            val seen = libraryChanges.value
+            try {
+                val kept = scores.verdicts().associateBy { it.wanted.stop }
+                local.update { it.copy(verdicts = it.verdicts + kept) }
+            } catch (_: IOException) {
+            }
+            withTimeoutOrNull(LIBRARY_REFRESH_INTERVAL) { libraryChanges.first { it != seen } }
         }
     }
 
@@ -224,7 +265,8 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
         val now = local.value
         val movie = now.shelves.values.flatten().find { it.id == film.itemId && !it.isSeries } ?: return
         val watched = film.position >= (now.creditsAt ?: (film.length * WATCHED_PART))
-        if (watched && movie.verdictKey !in now.verdicts) judge(movie)
+        val title = movie.toWanted(posterUrl(movie.id)) ?: return
+        if (watched && keepsScores && title.stop !in now.verdicts) judge(title)
     }
 
     /** Marks a movie, a series or an episode as [watched] for this user, or as not. */

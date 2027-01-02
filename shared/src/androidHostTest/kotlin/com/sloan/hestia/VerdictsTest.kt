@@ -1,59 +1,22 @@
 package com.sloan.hestia
 
-import com.sloan.hestia.gear.HomeAssistantClient
-import com.sloan.hestia.gear.Link
+import com.sloan.hestia.library.Title
+import com.sloan.hestia.requests.Availability
+import com.sloan.hestia.requests.Wanted
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
-import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.json.Json
 
 class VerdictsTest : DescribeSpec({
-    describe("Verdicts") {
-        lateinit var servers: FakeServers
-        lateinit var scope: CoroutineScope
+    describe("toWanted") {
+        it("names a movie the way TMDB knows it") {
+            val movie = Title("jf-1", "Dune", isSeries = false, year = 2021, overview = "Sand.", tmdbId = "438631")
 
-        beforeEach {
-            servers = FakeServers()
-            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        }
-        afterEach {
-            scope.cancel()
-            servers.close()
+            movie.toWanted("http://jellyfin/poster") shouldBe
+                Wanted(438631, false, "Dune", 2021, "Sand.", "http://jellyfin/poster", null, Availability.InLibrary, libraryId = "jf-1")
         }
 
-        suspend fun home(): HomeAssistantClient {
-            val home = HomeAssistantClient(theaterHttp(), servers.homeAssistant, "good-token").also { it.start(scope) }
-            withTimeout(5.seconds) { home.link.first { it == Link.Connected } }
-            return home
-        }
-
-        it("starts with none") {
-            Verdicts(home()).all() shouldBe emptyMap()
-        }
-
-        it("shows another device what was kept") {
-            Verdicts(home()).keep("tmdb-1", 7.5)
-            Verdicts(home()).all() shouldBe mapOf("tmdb-1" to 7.5)
-        }
-
-        it("keeps the other movies when one is scored again") {
-            val verdicts = Verdicts(home())
-            verdicts.keep("tmdb-1", 7.5)
-            verdicts.keep("tmdb-2", 3.0)
-            verdicts.keep("tmdb-2", 4.0)
-            verdicts.all() shouldBe mapOf("tmdb-1" to 7.5, "tmdb-2" to 4.0)
-        }
-
-        it("leaves out what is not a score") {
-            val home = home()
-            home.save("hestia_ratings", Json.parseToJsonElement("""{"tmdb-1":{"Ana":8},"tmdb-2":9}"""))
-            Verdicts(home).all() shouldBe mapOf("tmdb-2" to 9.0)
+        it("has nothing to score without a TMDB number") {
+            Title("jf-1", "Home video", isSeries = false).toWanted("http://jellyfin/poster") shouldBe null
         }
     }
 

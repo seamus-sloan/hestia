@@ -53,7 +53,8 @@ import com.sloan.hestia.playing
 import com.sloan.hestia.requests.RequestsViewModel
 import com.sloan.hestia.requests.Wanted
 import com.sloan.hestia.requests.stop
-import com.sloan.hestia.verdictKey
+import com.sloan.hestia.rated
+import com.sloan.hestia.requests.stop
 import com.sloan.hestia.youTube
 import com.sloan.hestia.youtube.Video
 import kotlin.math.roundToInt
@@ -224,7 +225,7 @@ internal fun TheaterScreen(
                                 viewModel.play(video)
                                 if (state.tv != Tv.Theater) goTo(Page.Remote)
                             }
-                            Page.Seerr -> RequestsPage(requestsViewModel) { open(it) }
+                            Page.Seerr -> RequestsPage(requestsViewModel, state.local.rated.takeIf { viewModel.keepsScores }) { open(it) }
                             Page.Remote -> {
                                 val playing = state.film?.artId
                                 RemotePage(onScreen, on = state.mode != Mode.Off, viewModel, onCast = state.local.pageOf(playing)?.let { { goTo(it, playing) } })
@@ -239,9 +240,9 @@ internal fun TheaterScreen(
                 BackHandler { viewModel.answerSwitch(false) }
                 SwitchQuestion(playing.orEmpty(), switch.to, viewModel::answerSwitch)
             }
-            state.local.judging?.let { movie ->
+            state.local.judging?.let { title ->
                 BackHandler { viewModel.judge(null) }
-                VerdictSheet(movie.name, state.local.verdicts[movie.verdictKey], { viewModel.keepVerdict(movie, it) }) { viewModel.judge(null) }
+                VerdictSheet(title.name, state.local.verdicts[title.stop]?.score, { viewModel.keepVerdict(title, it) }) { viewModel.judge(null) }
             }
             AnimatedVisibility(sleep, enter = fadeIn(tween(900)), exit = fadeOut()) {
                 Box(Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }) {
