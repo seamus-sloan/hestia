@@ -20,6 +20,7 @@ import com.sloan.hestia.gear.YouTube
 import com.sloan.hestia.gear.followDial
 import com.sloan.hestia.gear.gap
 import com.sloan.hestia.gear.setProjectorPicture
+import com.sloan.hestia.gear.switchPicture
 import com.sloan.hestia.gear.toBrightness
 import com.sloan.hestia.gear.toPicture
 import com.sloan.hestia.gear.toYouTube
@@ -291,12 +292,17 @@ class TheaterViewModel(private val services: Services) : ViewModel() {
 
     /** Puts the room's screen in picture [mode], one of the choices it offers. */
     fun setPicture(mode: String) {
-        val tv = services.picture ?: return press(setProjectorPicture(mode))
+        val tv = services.picture
         viewModelScope.launch {
             attempt {
-                val picture = PictureMode.valueOf(mode)
-                tv.switchTo(picture)
-                local.update { it.copy(picture = picture) }
+                if (tv == null) {
+                    val shown = services.home.entities.map { it[Env.PROJECTOR_PICTURE]?.state }
+                    switchPicture(mode, shown) { services.home.call(setProjectorPicture(mode)) }
+                } else {
+                    val picture = PictureMode.valueOf(mode)
+                    tv.switchTo(picture)
+                    local.update { it.copy(picture = picture) }
+                }
             }
         }
     }
